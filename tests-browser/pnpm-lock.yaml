@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       whitakers-words:
-        specifier: file:..
-        version: file:..
+        specifier: link:..
+        version: link:..
     devDependencies:
       '@vitest/browser':
         specifier: ^5.1.2
@@ -498,11 +498,6 @@ packages:
       jsdom:
         optional: true
 
-  whitakers-words@file:..:
-    resolution: {directory: .., type: directory}
-    engines: {node: '>=20'}
-    hasBin: true
-
   why-is-node-running@3.2.1:
     resolution: {integrity: sha512-Tb2FUhB4vUsGQlfSquQLYkApkuPAFQXGFzxWKHHumVz2dK+X1RUm/HnID4+TfIGYJ1kTcwOaCk/buYCEJr6YjQ==}
     engines: {node: '>=20.11'}
@@ -881,8 +876,6 @@ snapshots:
       '@vitest/ui': 5.1.2(vitest@5.1.2)
     transitivePeerDependencies:
       - msw
-
-  whitakers-words@file:..: {}
 
   why-is-node-running@3.2.1: {}
 

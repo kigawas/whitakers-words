@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       whitakers-words:
-        specifier: file:../..
-        version: file:../..
+        specifier: link:../..
+        version: link:../..
     devDependencies:
       vite:
         specifier: ^8.4.0
@@ -295,11 +295,6 @@ packages:
       yaml:
         optional: true
 
-  whitakers-words@file:../..:
-    resolution: {directory: ../.., type: directory}
-    engines: {node: '>=20'}
-    hasBin: true
-
 snapshots:
 
   '@oxc-project/types@0.160.0': {}
@@ -468,5 +463,3 @@ snapshots:
     optionalDependencies:
       fsevents: 2.3.3
       napi-windows-process-start-time: 0.1.0
-
-  whitakers-words@file:../..: {}

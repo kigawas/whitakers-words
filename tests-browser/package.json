@@ -7,7 +7,7 @@
     "test": "vitest"
   },
   "dependencies": {
-    "whitakers-words": "file:.."
+    "whitakers-words": "link:.."
   },
   "devDependencies": {
     "@vitest/browser": "^5.1.2",
