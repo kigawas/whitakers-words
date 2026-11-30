@@ -9,6 +9,6 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "whitakers-words": "file:../.."
+    "whitakers-words": "link:../.."
   }
 }
