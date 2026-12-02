@@ -317,7 +317,10 @@ function renderUnique(u) {
     </div>`;
 }
 
-/** Render an addon reading: the addon, then the readings of its base */
+/**
+ * Render an addon reading: the addon, then the readings of its base, then,
+ * under an enclitic, the whole word's uniques and packons read again
+ */
 function renderAddon(ar) {
   const addonName = ar.type === "tackon" ? ar.addon.word : ar.addon.fix;
   const parts = [
@@ -329,6 +332,10 @@ function renderAddon(ar) {
   }
   for (const group of groupAndMerge(ar.baseResults)) {
     parts.push(renderEntryGroup(group, "addon"));
+  }
+  if (ar.type === "tackon" && ar.reread) {
+    for (const u of ar.reread.uniques) parts.push(renderUnique(u));
+    for (const inner of ar.reread.addons) parts.push(renderAddon(inner));
   }
   return parts.join("");
 }
