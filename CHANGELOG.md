@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.1.3
+
+Expanded Ada compatibility across parsing, dictionary formatting, result ordering, and text output.
+
+### New features
+
+- **Output filtering**: `WordsEngine.trimOutput` controls whether archaic and uncommon inflections are omitted. It defaults to `true` and can be changed between parses.
+- **Entry ordering**: `WordsEngine.entryOrder` selects Ada's `"dictionary"` order or the previous `"frequency"` order. Dictionary order is the default, and `WordAnalysis` carries the selected order to the formatter.
+- **Browser output controls**: the demo can show archaic and uncommon forms or list the most common entries first. It saves both choices in local storage.
+- **Per-word Ada recall**: the compatibility check now reports which expected lines are missing from each word.
+
+### Bug fixes
+
+- **Dictionary forms**: ported Ada's `Dictionary_Form` branches for nouns, pronouns, adjectives, verbs, numerals, uniques, and undeclined or Greek forms. Inflection tags now match Ada's padding and label Classic ages.
+- **Enclitics and addons**: retried `-que` on words that already parse, read nested tackon bases through the normal word path, applied prefixes only to matching roots, accepted only the first valid prefix, and printed unique and packon rereads after enclitics in Ada's order.
+- **Result filtering**: kept proper-name plurals and singular readings of kind-M nouns, and restored `idem` readings where Ada's inflection trimming permits them.
+- **Spelling transformations**: limited slurs to otherwise unread words, preserved every valid syncope reading, skipped syncope for forms of `sum`, and ran syncope on slurred forms where Ada does.
+- **Compound and two-word parsing**: aligned participle compounds with `sum`, `esse`, and `fuisse`, including deponent behavior, and read and ordered both halves of two-word splits through the normal word path.
+- **Adjective and inflection fixes**: read qualifying vocative adjectives as adverbs and retained the `3 4` supine of fourth-conjugation verbs.
+- **Verb and numeral output**: printed semideponent voices, grouped deponent lines with the preceding entry, selected the correct numeral stem keys, and printed numeral values as constructed meanings.
+- **Text output ordering**: ordered entries and inflections by dictionary data, placed dictionary lines and packons in Ada's sequence, and repeated or shared readings and meanings at Ada's boundaries.
+- **Greek noun forms**: corrected `N 2 7` dictionary forms and the `-yos` genitive and `-y` vocative inflections.
+
+### Dictionary data
+
+- Added `secta`, `lusus`, `exanclo`, `nequior`, and `nequissimus` readings.
+- Restored the first stem of `multum, multi`.
+- Added the unique `echus` genitive for `echo`.
+
+### Maintenance
+
+- Updated development dependencies and GitHub Actions versions.
+
 ## v0.1.2
 
 Improved Ada compatibility, inflection frequency tags, and tackon ordering fix.
