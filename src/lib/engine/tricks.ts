@@ -244,10 +244,12 @@ function doubleConsonants(word: string): TrickResult[] {
 
 /**
  * Apply all applicable tricks to a word and return transformed words with
- * the trick that produced them. This is the high-level entry point used by the engine.
+ * the trick that produced them, in the order Ada's Try_Tricks tries them
+ * (tricks.adb:727-757): the first letter's, ANY_TRICKS, the medieval ones,
+ * then doubled consonants. This is the high-level entry point used by the engine.
  */
 export function applyTricks(word: string): TrickResult[] {
-  const tricks = getTricksForWord(word);
+  const tricks = [...getTricksForWord(word), ...MEDIEVAL_TRICKS];
   const seen = new Set<string>();
   const results: TrickResult[] = [];
 
