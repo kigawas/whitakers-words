@@ -268,7 +268,7 @@ export function tryPrefixes(
     if (word.startsWith(fix)) {
       const rest = word.slice(fix.length);
       // Ada reads a PACK prefix (a tickon) only before a qu- or cu- word of
-      // three letters or more (word_package.adb:1773-1777): not si + vae.
+      // three letters or more (word_package.adb:1789-1791): not si + vae.
       if (prefix.entr.root === "PACK" && !(rest.length >= 3 && /^(qu|cu)/.test(rest))) continue;
       // Check connect character
       if (prefix.connect && prefix.connect !== " " && prefix.connect.length > 0) {

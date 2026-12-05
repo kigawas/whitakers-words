@@ -509,6 +509,16 @@ describe("ada-compat: a prefix takes only words of its root", () => {
     expect(lines[0]).toBe("si                   PREFIX");
     expect(lines).toContainEqual("qu.is                PRON   1 0 DAT P X");
   });
+
+  it("sicui: so do the cu- pronouns, as short as three letters (latin-words.com)", () => {
+    // Ada prints the pronoun's meanings without the port's headwords (#41)
+    const lines = outputLines("sicui");
+    expect(lines.slice(0, 3)).toEqual([
+      "si                   PREFIX",
+      "if, when, in so much, even if (assumed fact/wish/unfinished, w/qui);",
+      "cu.i                 PRON   1 0 DAT S X",
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------
