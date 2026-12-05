@@ -206,7 +206,8 @@ export class WordsEngine {
     // Ada tries tackons BEFORE tricks, and a slur's reading stops both, as
     // well as the prefixes and suffixes ("inpure" is not in + pure). So does
     // the word's syncope, which Pass reads before them (parse.adb:672-684):
-    // "noris" is noveris, not nor- + -is.
+    // "noris" is noveris, not nor- + -is. And so does a Roman numeral, which
+    // Pass reads first (parse.adb:655): "vii" is 7, not bii by v/b.
     const addonResults: AddonResult[] = [...reading.addons];
     const noResults = () =>
       results.length === 0 &&
@@ -215,7 +216,8 @@ export class WordsEngine {
       trickSyncope === null &&
       addonResults.length === 0 &&
       sluryResult === null &&
-      syncopeResult === null;
+      syncopeResult === null &&
+      romanNumeralResult === null;
 
     const parsed = readParsed || sluryResult !== null;
     addonResults.push(

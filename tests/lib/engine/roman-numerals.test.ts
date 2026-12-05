@@ -93,6 +93,18 @@ describe("roman numeral: output formatting", () => {
     expect(output).toContain("5  as a ROMAN NUMERAL;");
   });
 
+  it.each([
+    ["v", 5],
+    ["vii", 7],
+    ["iii", 3],
+    ["cli", 151],
+  ])("'%s' is only the numeral: no suffix or trick after it (latin-words.com)", (word, value) => {
+    expect(engine.formatWord(word).split("\n")).toEqual([
+      `${word.padEnd(21)}NUM    2 0 X   X X CARD`,
+      `${value}  as a ROMAN NUMERAL;`,
+    ]);
+  });
+
   it("does not include ROMAN NUMERAL for non-numeral words", () => {
     const a = engine.parseWord("aquam");
     const output = formatWordAnalysis(a);
