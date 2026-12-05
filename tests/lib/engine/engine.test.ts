@@ -363,6 +363,11 @@ describe("entryOrder", () => {
     expect(forms("venisque", byFrequency)).toEqual(["venio", "vena", "veneo", "venum"]);
   });
 
+  it("frequency: so does a trick's syncope (parhant: paveo, B, before pasco, D)", () => {
+    expect(forms("parhant")).toEqual(["paro", "pasco", "paveo"]);
+    expect(forms("parhant", byFrequency)).toEqual(["paro", "paveo", "pasco"]);
+  });
+
   it("frequency: labor and labos share their readings, though laboro is between them in the dictionary", () => {
     const readings = byFrequency
       .formatWord("labores")

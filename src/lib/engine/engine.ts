@@ -57,6 +57,8 @@ export interface WordAnalysis {
   readonly addonResults: readonly AddonResult[];
   readonly trickAnnotations: readonly string[];
   readonly trickResults: readonly ParseResult[];
+  /** The trick's word's syncope ("elissae": elisse as elisisse) */
+  readonly trickSyncope: SyncopeResult | null;
   readonly sluryResult: SluryResult | null;
   readonly syncopeResult: SyncopeResult | null;
   readonly twoWordResult: TwoWordResult | null;
@@ -210,6 +212,7 @@ export class WordsEngine {
       results.length === 0 &&
       uniqueResults.length === 0 &&
       trickResults.length === 0 &&
+      trickSyncope === null &&
       addonResults.length === 0 &&
       sluryResult === null &&
       syncopeResult === null;
@@ -225,16 +228,21 @@ export class WordsEngine {
       ),
     );
 
-    // 6. If no results, try tricks (spelling variations)
+    // 6. If no results, try tricks (spelling variations). Ada's Tword
+    // (tricks.adb:268) reads each changed word and then its syncope, and the
+    // first trick that reads either way wins.
     let trickAnnotations: string[] = [];
     let trickResults: ParseResult[] = [];
+    let trickSyncope: SyncopeResult | null = null;
     if (noResults()) {
       const trickWords = applyTricks(lowerWord);
       for (const tw of trickWords) {
         const trickParses = analyzeWord(tw.word, this.#inflIndex, this.#dictIndex);
-        if (trickParses.length > 0) {
+        const syncope = trySyncope(tw.word, this.#inflIndex, this.#dictIndex, sweep);
+        if (trickParses.length > 0 || syncope) {
           trickAnnotations = trickAnnotation(tw.trick);
           trickResults = listSweep(trickParses, sweep);
+          trickSyncope = syncope;
           break; // take first successful trick
         }
       }
@@ -289,6 +297,7 @@ export class WordsEngine {
       addonResults,
       trickAnnotations,
       trickResults,
+      trickSyncope,
       sluryResult,
       syncopeResult,
       twoWordResult,
