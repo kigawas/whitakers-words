@@ -708,6 +708,36 @@ describe("word output checks", () => {
     ]);
   });
 
+  it("sivae: a PACK prefix (Ada's tickon) only comes before qu-/cu-, so ae/e reads it (latin-words.com)", () => {
+    expect(outputLines("sivae")).toEqual([
+      "Word mod ae/e",
+      "An internal 'ae' might be rendered by 'e'",
+      "sive                 CONJ",
+      "sive  CONJ   [XXXAX]",
+      "or if; or; [sive ... sive => whether ... or];",
+    ]);
+  });
+
+  it("eccoe: so ec- doesn't take co.e, and oe/e reads it (latin-words.com)", () => {
+    expect(outputLines("eccoe")).toEqual([
+      "Word mod oe/e",
+      "An internal 'oe' might be rendered by 'e'",
+      "ecce                 INTERJ",
+      "ecce  INTERJ   [XXXAX]",
+      "behold! see! look! there! here! [ecce eum => here he is];",
+    ]);
+  });
+
+  it("necessae: so ne- doesn't take cess.ae, and ae/e reads it (latin-words.com)", () => {
+    expect(outputLines("necessae")).toEqual([
+      "Word mod ae/e",
+      "An internal 'ae' might be rendered by 'e'",
+      "necesse              ADJ    9 9 X   X X POS",
+      "necesse, undeclined  ADJ   [XXXBO]",
+      "necessary, essential; unavoidable, compulsory, inevitable; a natural law; true;",
+    ]);
+  });
+
   it("capud: the medieval tricks, after the others: d/t, caput (latin-words.com)", () => {
     expect(outputLines("capud")).toEqual([
       "Word mod d/t",
