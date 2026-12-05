@@ -233,6 +233,20 @@ export function rank(results: ParseResult[], order: EntryOrder = "dictionary"): 
   return order === "frequency" ? sorted.sort(byFrequency) : sorted;
 }
 
+/**
+ * The reading Ada's Word puts last among a word's dictionary readings: its
+ * Order_Stems (word_package.adb:610-686) sorts them by dictionary line, then
+ * ending size, then Quality_Record, and a bubble sort keeps ties in place.
+ */
+export function lastReading(results: readonly ParseResult[]): ParseResult | undefined {
+  const key = (r: ParseResult) => [r.entryIndex, r.ir.ending.size, ...qualityKey(r.ir.qual)];
+  let last: ParseResult | undefined;
+  for (const r of results) {
+    if (last === undefined || compareKeys(key(r), key(last)) >= 0) last = r;
+  }
+  return last;
+}
+
 /** The more common entry first, then by part of speech. */
 function byFrequency(a: ParseResult, b: ParseResult): number {
   const freqDiff = (FREQ_RANK[a.de.tran.freq] ?? 10) - (FREQ_RANK[b.de.tran.freq] ?? 10);

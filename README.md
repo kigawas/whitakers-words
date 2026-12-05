@@ -133,7 +133,7 @@ interface WordAnalysis {
   trickResults: readonly ParseResult[];            // matches after spelling transformations
   trickSyncope: SyncopeResult | null;              // the transformed word's syncopated perfect match
   sluryResult: SluryResult | null;                 // slurred/elided form match
-  syncopeResult: SyncopeResult | null;             // syncopated perfect form match
+  syncopeResult: SyncopeResult | null;             // syncope match (s => vis keeps non-perfects, "" explanation)
   twoWordResult: TwoWordResult | null;             // compound word split (e.g., "mecum")
   romanNumeralResult: RomanNumeralResult | null;   // Roman numeral parse
   compoundResults: readonly CompoundResult[];      // compound verb matches (e.g., PPL + esse)

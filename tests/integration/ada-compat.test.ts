@@ -20,6 +20,14 @@ function outputLines(word: string): string[] {
     .filter((l) => l.length > 0);
 }
 
+/** The word's output lines, blank lines kept. */
+function rawLines(word: string): string[] {
+  return engine
+    .formatWord(word)
+    .split("\n")
+    .map((l) => l.trimEnd());
+}
+
 /** The run of `count` lines starting at the first line that starts with `first`. */
 function block(word: string, first: string, count: number): string[] {
   const lines = outputLines(word);
@@ -382,6 +390,27 @@ describe("ada-compat: syncope", () => {
     expect(lines).toContainEqual("Syncope   s => vis");
     expect(lines).toContainEqual("petiv.isti           V      3 1 PERF ACTIVE  IND 2 S");
     expect(lines).toContainEqual(expect.stringContaining("peto, petere, petivi, petitus"));
+  });
+
+  it("trii: a syncope whose last reading isn't a perfect fails, so tri- reads it (latin-words.com)", () => {
+    // trivi's last reading, by dictionary line, is trivium's N; Ada's Syncope
+    // checks only that one, so it tries the prefixes
+    expect(outputLines("trii")).toEqual([
+      "tri                  PREFIX",
+      "three; (also used to represent many times, persistant, extreme, gross);",
+      "i                    V      6 1 PRES ACTIVE  IMP 2 S",
+      "eo, ire, ivi(ii), itus  V   [XXXAX]",
+      "go, walk; march, advance; pass; flow; pass (time); ride; sail;",
+      "i                    PRON   4 2 NOM S M",
+      "i                    PRON   4 2 NOM S N",
+      "i                    PRON   4 2 ACC S N",
+      "idem, eadem, idem  PRON   [XXXAX]",
+      "(w/-dem ONLY, idem, eadem, idem) same, the same, the very same, also;",
+    ]);
+  });
+
+  it("cihi: so does a trick's, civi ending in civis: Ada has it UNKNOWN (latin-words.com)", () => {
+    expect(outputLines("cihi")).toEqual([]);
   });
 
   it("curare: shows syncope for syncopated curavere", () => {
@@ -2240,6 +2269,41 @@ describe("ada-compat: syncope readings", () => {
       "amov.ere             V      2 1 PERF ACTIVE  IND 3 P",
       "amoveo, amovere, amovi, amotus  V (2nd) TRANS   [XXXAO]",
       "move/take/put away, remove, steal; banish, cause to go away; withdraw, retire;",
+    ]);
+  });
+
+  it("disi: s => vis keeps divisi's readings, though the last is divisus N, under a blank explanation (latin-words.com)", () => {
+    // Ada keeps this rule's readings whatever the last is, and explains them
+    // only when it is a perfect (tricks.adb:131-144).
+    expect(rawLines("disi")).toEqual([
+      "Syncope   s => vis",
+      "",
+      "divis.i              V      3 1 PERF ACTIVE  IND 1 S",
+      "divido, dividere, divisi, divisus  V (3rd)   [XXXAX]",
+      "divis.i              VPAR   3 1 GEN S M PERF PASSIVE PPL",
+      "divis.i              VPAR   3 1 GEN S N PERF PASSIVE PPL",
+      "divis.i              VPAR   3 1 NOM P M PERF PASSIVE PPL",
+      "divis.i              VPAR   3 1 VOC P M PERF PASSIVE PPL",
+      "divide; separate, break up; share, distribute; distinguish;",
+    ]);
+  });
+
+  it("grassimus, lessimus: s => vis keeps a reading with no perfect at all (latin-words.com)", () => {
+    expect(rawLines("grassimus")).toEqual([
+      "Syncope   s => vis",
+      "",
+      "gravissi.mus         ADJ    3 2 NOM S M SUPER",
+      "gravis, grave, gravior -or -us, gravissimus -a -um  ADJ   [XXXAX]",
+      "heavy; painful; important; serious; pregnant; grave, oppressive, burdensome;",
+    ]);
+    // The syncope reads, so Two words (lessi + mus) doesn't run.
+    expect(rawLines("lessimus")).toEqual([
+      "Syncope   s => vis",
+      "",
+      "levissi.mus          ADJ    3 2 NOM S M SUPER",
+      "levis, leve, levior -or -us, levissimus -a -um  ADJ   [XXXBX]",
+      "light, thin, trivial, trifling, slight; gentle; fickle, capricious; nimble;",
+      "smooth; slippery, polished, plain; free from coarse hair/harsh sounds;",
     ]);
   });
 

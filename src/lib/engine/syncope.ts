@@ -11,13 +11,14 @@
 // cases, if there is a possible syncope it is the correct parse."
 //
 // Each rule scans the word right-to-left for a pattern, inserts the missing
-// characters, and re-analyzes. Only accepted if a reading is a verb (V)
-// with key=3 (perfect system).
+// characters, and re-analyzes. Only accepted if the last reading, in Word's
+// order, is a verb (V) with key=3 (perfect system); s => vis keeps any
+// reading, and explains it only when the last is a perfect.
 // ---------------------------------------------------------------------------
 
 import type { DictionaryIndex } from "./dictionary-index.js";
 import type { InflectionIndex } from "./inflection-index.js";
-import { listSweep, type SweepOptions } from "./list-sweep.js";
+import { lastReading, listSweep, type SweepOptions } from "./list-sweep.js";
 import { analyzeWord, type ParseResult } from "./word-analysis.js";
 
 export interface SyncopeResult {
@@ -42,6 +43,12 @@ interface SyncopeRule {
   label: string;
   /** Explanation text */
   explanation: string;
+  /**
+   * Ada keeps this rule's readings whether or not the last is a perfect, and
+   * leaves the explanation blank when it isn't (tricks.adb:131-144):
+   * grassimus is gravissimus.
+   */
+  keepsAny?: boolean;
 }
 
 const SYNCOPE_RULES: SyncopeRule[] = [
@@ -62,6 +69,7 @@ const SYNCOPE_RULES: SyncopeRule[] = [
     after: 2,
     label: "Syncope   s => vis",
     explanation: "Syncopated perfect often drops the 'v' and contracts vowel",
+    keepsAny: true,
   },
   // Rule 3: ar/er/or → insert ve → aver/ever/over (e.g., noris → noveris)
   {
@@ -94,7 +102,8 @@ const SYNCOPE_RULES: SyncopeRule[] = [
 
 /**
  * Try syncope transformations on a word. Returns the first successful
- * syncope result (expanded form that parses as a perfect-system verb).
+ * syncope result: an expanded form whose last reading in Word's order is a
+ * perfect-system verb (for s => vis, any expanded form that reads).
  */
 export function trySyncope(
   word: string,
@@ -117,19 +126,22 @@ function tryRule(
   options: SweepOptions,
 ): SyncopeResult | null {
   // Ada scans right to left and stops at the first expanded form that reads
-  // at all. It keeps every reading when its last one is a perfect (amore:
-  // amovere, the present infinitive with the perfect), and otherwise tries
-  // the next rule; the port takes any perfect reading for the last.
+  // at all. It keeps every reading when its last one, in Word's order, is a
+  // perfect (amore: amovere, the present infinitive with the perfect), and
+  // otherwise tries the next rule: "trii" is not trivi, whose last reading is
+  // trivium's.
   const size = rule.fragments[0]?.length ?? 0;
+  const isPerfect = (r: ParseResult | undefined) => r?.ir.qual.pofs === "V" && r.ir.key === 3;
   for (let i = word.length - 1 - rule.after; i >= rule.from; i--) {
     if (!rule.fragments.includes(word.substring(i, i + size))) continue;
     const expanded = word.slice(0, i + 1) + rule.insert + word.slice(i + 1);
     const results = analyzeWord(expanded, inflIndex, dictIndex);
     if (results.length === 0) continue;
-    if (!results.some((r) => r.ir.qual.pofs === "V" && r.ir.key === 3)) return null;
+    const explained = isPerfect(lastReading(results));
+    if (!explained && !rule.keepsAny) return null;
     return {
       label: rule.label,
-      explanation: rule.explanation,
+      explanation: explained ? rule.explanation : "",
       results: listSweep(results, options),
     };
   }
