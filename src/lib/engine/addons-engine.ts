@@ -324,9 +324,12 @@ function matchesPrefix(word: string, fix: string): boolean {
  * only to an entry of the prefix's root, unless the root is X. So e (V) takes
  * no noun (echus is not e + chus), and per (ADJ) no verb. A PACK prefix (si,
  * ec, nescio) is one of Ada's tickons, which it applies to qu- pronouns in
- * another pass, so it keeps every reading.
+ * another pass, so it keeps every reading. Ada takes the prefix off a stem,
+ * and only off one longer than it (Subtract_Prefix, addons_package.adb:276),
+ * so a reading with no stem left is never a prefix's: aerat is not a- + .erat.
  */
 function prefixTakes(prefix: PrefixItem, r: ParseResult): boolean {
+  if (r.stem === "") return false;
   const { root } = prefix.entr;
   if (root === "PACK") return true;
   const part = r.de.part;
