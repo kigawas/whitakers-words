@@ -202,14 +202,17 @@ export class WordsEngine {
     // already parses still gets -que, but not -ne, -ve or -est. "atque" is
     // also at + -que, "quibusque" both "each" (packon) and "and" (tackon).
     // Ada tries tackons BEFORE tricks, and a slur's reading stops both, as
-    // well as the prefixes and suffixes ("inpure" is not in + pure).
+    // well as the prefixes and suffixes ("inpure" is not in + pure). So does
+    // the word's syncope, which Pass reads before them (parse.adb:672-684):
+    // "noris" is noveris, not nor- + -is.
     const addonResults: AddonResult[] = [...reading.addons];
     const noResults = () =>
       results.length === 0 &&
       uniqueResults.length === 0 &&
       trickResults.length === 0 &&
       addonResults.length === 0 &&
-      sluryResult === null;
+      sluryResult === null &&
+      syncopeResult === null;
 
     const parsed = readParsed || sluryResult !== null;
     addonResults.push(

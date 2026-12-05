@@ -357,11 +357,24 @@ describe("ada-compat: syncope", () => {
     expect(lines).toContainEqual(expect.stringContaining("audio, audire, audivi, auditus"));
   });
 
-  it("noris: shows syncope r => v.r for nosco", () => {
-    const lines = outputLines("noris");
-    expect(lines).toContainEqual("Syncope   r => v.r");
-    expect(lines).toContainEqual(expect.stringContaining("nov.eris"));
-    expect(lines).toContainEqual(expect.stringContaining("nosco, noscere, novi, notus"));
+  it("noris: the syncope reads it, so no suffix is tried (expected:1746)", () => {
+    expect(outputLines("noris")).toEqual([
+      "Syncope   r => v.r",
+      "Syncopated perfect often drops the 'v' and contracts vowel",
+      "nov.eris             V      3 1 PERF ACTIVE  SUB 2 S",
+      "nov.eris             V      3 1 FUTP ACTIVE  IND 2 S",
+      "nosco, noscere, novi, notus  V (3rd) TRANS   [XXXAO]",
+      "get to know; learn, find out; become cognizant of/acquainted/familiar with;",
+      "examine, study, inspect; try (case); recognize, accept as valid/true; recall;",
+      "nov.eris             V      1 1 PRES PASSIVE SUB 2 S",
+      "novo, novare, novavi, novatus  V (1st)   [XXXDX]    lesser",
+      "make new, renovate; renew, refresh, change;",
+      "nov.eris             V      3 1 PERF ACTIVE  SUB 2 S",
+      "nov.eris             V      3 1 FUTP ACTIVE  IND 2 S",
+      "novi, novisse, notus  V (3rd) PERFDEF   [XXXDX]    lesser",
+      "know, know of; know how, be able (to); experience;  (PERF form, PRES force);",
+      "know; be familiar/acquainted/conversant with/aware of; accept, recognize;",
+    ]);
   });
 
   it("petisti: shows syncope s => vis for peto", () => {
