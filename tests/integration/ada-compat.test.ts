@@ -775,6 +775,17 @@ describe("word output checks", () => {
     ]);
   });
 
+  it("tolo: a medieval trick comes before doubled consonants, tholus by t/th, not tollo (latin-words.com)", () => {
+    expect(outputLines("tolo")).toEqual([
+      "Word mod t/th",
+      "An internal 't' might be rendered by 'th'",
+      "thol.o               N      2 1 DAT S M",
+      "thol.o               N      2 1 ABL S M",
+      "tholus, tholi  N (2nd) M   [XXXDX]    lesser",
+      "circular building with a domed roof, rotunda;",
+    ]);
+  });
+
   it("inquid: a medieval trick comes before Two words (latin-words.com)", () => {
     expect(outputLines("inquid")).toEqual([
       "Word mod d/t",
@@ -810,6 +821,24 @@ describe("word output checks", () => {
       "elis.isse            V      3 1 PERF ACTIVE  INF 0 X",
       "elido, elidere, elisi, elisus  V (3rd)   [XXXDX]    lesser",
       "strike or dash out; expel; shatter; crush out; strangle; destroy;",
+    ]);
+  });
+
+  it("parhant: a trick's readings, then its syncope's (latin-words.com)", () => {
+    expect(outputLines("parhant")).toEqual([
+      "Word mod h/",
+      "An internal 'h' might be rendered by ''",
+      "par.ant              V      1 1 PRES ACTIVE  IND 3 P",
+      "paro, parare, paravi, paratus  V (1st) TRANS   [XXXAO]",
+      "prepare; furnish/supply/provide; produce; obtain/get; buy; raise; put up; plan;",
+      "Syncope   r => v.r",
+      "Syncopated perfect often drops the 'v' and contracts vowel",
+      "pav.erant            V      3 1 PLUP ACTIVE  IND 3 P",
+      "pasco, pascere, pavi, pastus  V (3rd)   [XXXDX]    lesser",
+      "feed, feed on; graze;",
+      "pav.erant            V      2 1 PLUP ACTIVE  IND 3 P",
+      "paveo, pavere, pavi, -  V (2nd)   [XXXBX]",
+      "be frightened or terrified at;",
     ]);
   });
 
