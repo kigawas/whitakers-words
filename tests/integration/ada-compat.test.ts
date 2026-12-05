@@ -684,6 +684,30 @@ describe("word output checks", () => {
     expect(lines).toContainEqual(expect.stringContaining("VPAR"));
   });
 
+  it("lethalis: a suffix comes before the tricks, lethum + -al, not h/ (latin-words.com)", () => {
+    expect(outputLines("lethalis")).toEqual([
+      "al                   SUFFIX",
+      "-al; of a ~, pertaining to a ~, in a condition of ~, in a state of ~;",
+      "lethal.is            ADJ    3 2 NOM S C POS",
+      "lethal.is            ADJ    3 2 VOC S C POS",
+      "lethal.is            ADJ    3 2 GEN S X POS",
+      "lethal.is            ADJ    3 2 ACC P C POS",
+      "lethum, lethi  N (2nd) N   [XXXES]    uncommon",
+      "death; (usu. violent); Death (personified); manner of dying; P:destruction;",
+    ]);
+  });
+
+  it("adhero: so does a prefix, ad- + herus, not h/ (latin-words.com)", () => {
+    expect(outputLines("adhero")).toEqual([
+      "ad                   PREFIX",
+      "- to, towards, near, for, together (adeo => go to);",
+      "her.o                N      2 1 DAT S M",
+      "her.o                N      2 1 ABL S M",
+      "herus, heri  N (2nd) M   [FXXEE]    Medieval  uncommon",
+      "master, lord; owner, proprietor;",
+    ]);
+  });
+
   it("elissae: a trick's word is read with its syncope, elisse as elisisse (expected:17162)", () => {
     expect(outputLines("elissae")).toEqual([
       "Word mod ae/e",
