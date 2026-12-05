@@ -708,6 +708,45 @@ describe("word output checks", () => {
     ]);
   });
 
+  it("capud: the medieval tricks, after the others: d/t, caput (latin-words.com)", () => {
+    expect(outputLines("capud")).toEqual([
+      "Word mod d/t",
+      "An internal 'd' might be rendered by 't'",
+      "caput                N      3 2 NOM S N",
+      "caput                N      3 2 VOC S N",
+      "caput                N      3 2 ACC S N",
+      "caput, capitis  N (3rd) N   [XXXAO]",
+      "head; person; life; leader; top; source/mouth (river); capital (punishment);",
+      "heading; chapter, principal division; [~ super pedibus => head over heels];",
+    ]);
+  });
+
+  it("inquid: a medieval trick comes before Two words (latin-words.com)", () => {
+    expect(outputLines("inquid")).toEqual([
+      "Word mod d/t",
+      "An internal 'd' might be rendered by 't'",
+      "inqu.it              V      7 2 PRES ACTIVE  IND 3 S",
+      "inqu.it              V      7 2 PERF ACTIVE  IND 3 S",
+      "inquiam, -, -  V   [XXXAX]",
+      "say (defective); (postpositive - for direct quote); [inquiens => saying];",
+      "inquit, -, -  V IMPERS   [XXXDX]    lesser",
+      "it is said, one says;",
+    ]);
+  });
+
+  it("doris: a suffix still comes before the medieval o/u, do + -or, not duris (latin-words.com)", () => {
+    expect(outputLines("doris")).toEqual([
+      "or                   SUFFIX",
+      "the thing of the verb; result of; (abstract noun) amor = love, timor = fear;",
+      "dor.is               N      3 1 GEN S M",
+      "do, dare, dedi, datus  V (1st) TRANS   [XXXAO]",
+      "give; dedicate; sell; pay; grant/bestow/impart/offer/lend; devote; allow; make;",
+      "surrender/give over; send to die; ascribe/attribute; give birth/produce; utter;",
+      "desum, desse, defui, defuturus  V   [BPXDO]    Early  lesser",
+      "be wanting/lacking; fail/miss; abandon/desert, neglect; be away/absent/missing;",
+    ]);
+  });
+
   it("elissae: a trick's word is read with its syncope, elisse as elisisse (expected:17162)", () => {
     expect(outputLines("elissae")).toEqual([
       "Word mod ae/e",
