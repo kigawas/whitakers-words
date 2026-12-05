@@ -708,6 +708,28 @@ describe("word output checks", () => {
     ]);
   });
 
+  it("aerat: a prefix needs a stem left after it, so not a- + .erat; ae/e reads it (latin-words.com)", () => {
+    expect(outputLines("aerat")).toEqual([
+      "Word mod ae/e",
+      "An initial 'ae' may have replaced usual 'e'",
+      ".erat                V      5 1 IMPF ACTIVE  IND 3 S",
+      "sum, esse, fui, futurus  V   [XXXAX]",
+      "be; exist; (also used to form verb perfect passive tenses) with NOM PERF PPL",
+    ]);
+  });
+
+  it("aesse: so a- takes edo's readings, not sum's .esse (latin-words.com)", () => {
+    expect(outputLines("aesse")).toEqual([
+      "a                    PREFIX",
+      "- away, off; - aside;",
+      "ess.e                VPAR   3 1 VOC S M PERF PASSIVE PPL",
+      "edo, edere, edi, essus  V (3rd) TRANS   [XXXCO]",
+      "es.se                V      7 3 PRES ACTIVE  INF 0 X      Early",
+      "edo, esse, -, -  V TRANS   [XXXCO]",
+      "eat/consume/devour; eat away (fire/water/disease); destroy; spend money on food",
+    ]);
+  });
+
   it("sivae: a PACK prefix (Ada's tickon) only comes before qu-/cu-, so ae/e reads it (latin-words.com)", () => {
     expect(outputLines("sivae")).toEqual([
       "Word mod ae/e",
