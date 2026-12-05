@@ -384,6 +384,27 @@ describe("ada-compat: syncope", () => {
     expect(lines).toContainEqual(expect.stringContaining("peto, petere, petivi, petitus"));
   });
 
+  it("trii: a syncope whose last reading isn't a perfect fails, so tri- reads it (latin-words.com)", () => {
+    // trivi's last reading, by dictionary line, is trivium's N; Ada's Syncope
+    // checks only that one, so it tries the prefixes
+    expect(outputLines("trii")).toEqual([
+      "tri                  PREFIX",
+      "three; (also used to represent many times, persistant, extreme, gross);",
+      "i                    V      6 1 PRES ACTIVE  IMP 2 S",
+      "eo, ire, ivi(ii), itus  V   [XXXAX]",
+      "go, walk; march, advance; pass; flow; pass (time); ride; sail;",
+      "i                    PRON   4 2 NOM S M",
+      "i                    PRON   4 2 NOM S N",
+      "i                    PRON   4 2 ACC S N",
+      "idem, eadem, idem  PRON   [XXXAX]",
+      "(w/-dem ONLY, idem, eadem, idem) same, the same, the very same, also;",
+    ]);
+  });
+
+  it("cihi: so does a trick's, civi ending in civis: Ada has it UNKNOWN (latin-words.com)", () => {
+    expect(outputLines("cihi")).toEqual([]);
+  });
+
   it("curare: shows syncope for syncopated curavere", () => {
     const lines = outputLines("curare");
     expect(lines).toContainEqual("Syncope   r => v.r");

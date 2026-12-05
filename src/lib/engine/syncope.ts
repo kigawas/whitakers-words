@@ -17,7 +17,7 @@
 
 import type { DictionaryIndex } from "./dictionary-index.js";
 import type { InflectionIndex } from "./inflection-index.js";
-import { listSweep, type SweepOptions } from "./list-sweep.js";
+import { lastReading, listSweep, type SweepOptions } from "./list-sweep.js";
 import { analyzeWord, type ParseResult } from "./word-analysis.js";
 
 export interface SyncopeResult {
@@ -42,6 +42,11 @@ interface SyncopeRule {
   label: string;
   /** Explanation text */
   explanation: string;
+  /**
+   * Ada keeps this rule's readings whether or not the last is a perfect
+   * (tricks.adb:131-144); the port still wants one perfect among them.
+   */
+  anyPerfect?: boolean;
 }
 
 const SYNCOPE_RULES: SyncopeRule[] = [
@@ -62,6 +67,7 @@ const SYNCOPE_RULES: SyncopeRule[] = [
     after: 2,
     label: "Syncope   s => vis",
     explanation: "Syncopated perfect often drops the 'v' and contracts vowel",
+    anyPerfect: true,
   },
   // Rule 3: ar/er/or → insert ve → aver/ever/over (e.g., noris → noveris)
   {
@@ -117,16 +123,18 @@ function tryRule(
   options: SweepOptions,
 ): SyncopeResult | null {
   // Ada scans right to left and stops at the first expanded form that reads
-  // at all. It keeps every reading when its last one is a perfect (amore:
-  // amovere, the present infinitive with the perfect), and otherwise tries
-  // the next rule; the port takes any perfect reading for the last.
+  // at all. It keeps every reading when its last one, in Word's order, is a
+  // perfect (amore: amovere, the present infinitive with the perfect), and
+  // otherwise tries the next rule: "trii" is not trivi, whose last reading is
+  // trivium's.
   const size = rule.fragments[0]?.length ?? 0;
+  const isPerfect = (r: ParseResult | undefined) => r?.ir.qual.pofs === "V" && r.ir.key === 3;
   for (let i = word.length - 1 - rule.after; i >= rule.from; i--) {
     if (!rule.fragments.includes(word.substring(i, i + size))) continue;
     const expanded = word.slice(0, i + 1) + rule.insert + word.slice(i + 1);
     const results = analyzeWord(expanded, inflIndex, dictIndex);
     if (results.length === 0) continue;
-    if (!results.some((r) => r.ir.qual.pofs === "V" && r.ir.key === 3)) return null;
+    if (!(rule.anyPerfect ? results.some(isPerfect) : isPerfect(lastReading(results)))) return null;
     return {
       label: rule.label,
       explanation: rule.explanation,
