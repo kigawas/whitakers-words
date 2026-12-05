@@ -228,12 +228,29 @@ export class WordsEngine {
       ),
     );
 
-    // 6. If no results, try tricks (spelling variations). Ada's Tword
-    // (tricks.adb:268) reads each changed word and then its syncope, and the
-    // first trick that reads either way wins.
     let trickAnnotations: string[] = [];
     let trickResults: ParseResult[] = [];
     let trickSyncope: SyncopeResult | null = null;
+
+    // 6. Try prefixes — Ada tries prefix stripping before suffixes.
+    if (noResults()) {
+      addonResults.push(
+        ...tryPrefixes(lowerWord, this.#allPrefixes, this.#inflIndex, this.#dictIndex, sweep),
+      );
+    }
+
+    // 7. Try suffixes.
+    if (noResults()) {
+      addonResults.push(
+        ...trySuffixes(lowerWord, this.#suffixTrie, this.#inflIndex, this.#dictIndex, sweep),
+      );
+    }
+
+    // 8. If no results, try tricks (spelling variations). Ada tries them
+    // after Pass, whose fixes read the prefixes and suffixes (parse.adb:684,
+    // 896): "lethalis" is lethum + -al, not letalis by h/. Ada's Tword
+    // (tricks.adb:268) reads each changed word and then its syncope, and the
+    // first trick that reads either way wins.
     if (noResults()) {
       const trickWords = applyTricks(lowerWord);
       for (const tw of trickWords) {
@@ -246,20 +263,6 @@ export class WordsEngine {
           break; // take first successful trick
         }
       }
-    }
-
-    // 7. Try prefixes — Ada tries prefix stripping before suffixes.
-    if (noResults()) {
-      addonResults.push(
-        ...tryPrefixes(lowerWord, this.#allPrefixes, this.#inflIndex, this.#dictIndex, sweep),
-      );
-    }
-
-    // 8. Try suffixes.
-    if (noResults()) {
-      addonResults.push(
-        ...trySuffixes(lowerWord, this.#suffixTrie, this.#inflIndex, this.#dictIndex, sweep),
-      );
     }
 
     // Sort addon results so more common words appear first.
