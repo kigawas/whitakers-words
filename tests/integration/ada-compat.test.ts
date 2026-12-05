@@ -498,6 +498,24 @@ describe("ada-compat: a prefix takes only words of its root", () => {
       "cu.i                 PRON   1 0 DAT S X",
     ]);
   });
+
+  it("svperamo, circvmamo: a prefix's u matches a v after its first letter (latin-words.com)", () => {
+    const amo = [
+      "am.o                 V      1 1 PRES ACTIVE  IND 1 S",
+      "amo, amare, amavi, amatus  V (1st)   [XXXAO]",
+      "love, like; fall in love with; be fond of; have a tendency to;",
+    ];
+    expect(outputLines("svperamo")).toEqual([
+      "super                PREFIX",
+      "super-, over, above, upon; from above; over and above;",
+      ...amo,
+    ]);
+    expect(outputLines("circvmamo")).toEqual([
+      "circum               PREFIX",
+      "- around, about, near;",
+      ...amo,
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -745,6 +763,30 @@ describe("word output checks", () => {
       "necesse              ADJ    9 9 X   X X POS",
       "necesse, undeclined  ADJ   [XXXBO]",
       "necessary, essential; unavoidable, compulsory, inevitable; a natural law; true;",
+    ]);
+  });
+
+  it("vaero: Ada's uppercase V PREFIX never matches, so ae/e reads it (latin-words.com)", () => {
+    expect(outputLines("vaero")).toEqual([
+      "Word mod ae/e",
+      "An internal 'ae' might be rendered by 'e'",
+      "ver.o                N      2 1 DAT S M",
+      "ver.o                N      2 1 ABL S M",
+      "Verus, Veri  N (2nd) M   [DLIDZ]    Late  lesser",
+      "Verus; (Emperor Lucius Verus 161-169);",
+      "ver.o                N      2 2 DAT S N",
+      "ver.o                N      2 2 ABL S N",
+      "verum, veri  N (2nd) N   [XXXDX]    lesser",
+      "truth, reality, fact;",
+      "ver.o                ADJ    1 1 DAT S M POS",
+      "ver.o                ADJ    1 1 DAT S N POS",
+      "ver.o                ADJ    1 1 ABL S M POS",
+      "ver.o                ADJ    1 1 ABL S N POS",
+      "verus, vera -um, verior -or -us, verissimus -a -um  ADJ   [XXXAX]",
+      "true, real, genuine, actual; properly named; well founded; right, fair, proper;",
+      "vero                 ADV    POS",
+      "vero  ADV   [XXXAX]",
+      "yes; in truth; certainly; truly, to be sure; however;",
     ]);
   });
 
