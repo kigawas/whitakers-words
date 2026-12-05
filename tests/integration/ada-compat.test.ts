@@ -738,6 +738,30 @@ describe("word output checks", () => {
     ]);
   });
 
+  it("vaero: Ada's uppercase V PREFIX never matches, so ae/e reads it (latin-words.com)", () => {
+    expect(outputLines("vaero")).toEqual([
+      "Word mod ae/e",
+      "An internal 'ae' might be rendered by 'e'",
+      "ver.o                N      2 1 DAT S M",
+      "ver.o                N      2 1 ABL S M",
+      "Verus, Veri  N (2nd) M   [DLIDZ]    Late  lesser",
+      "Verus; (Emperor Lucius Verus 161-169);",
+      "ver.o                N      2 2 DAT S N",
+      "ver.o                N      2 2 ABL S N",
+      "verum, veri  N (2nd) N   [XXXDX]    lesser",
+      "truth, reality, fact;",
+      "ver.o                ADJ    1 1 DAT S M POS",
+      "ver.o                ADJ    1 1 DAT S N POS",
+      "ver.o                ADJ    1 1 ABL S M POS",
+      "ver.o                ADJ    1 1 ABL S N POS",
+      "verus, vera -um, verior -or -us, verissimus -a -um  ADJ   [XXXAX]",
+      "true, real, genuine, actual; properly named; well founded; right, fair, proper;",
+      "vero                 ADV    POS",
+      "vero  ADV   [XXXAX]",
+      "yes; in truth; certainly; truly, to be sure; however;",
+    ]);
+  });
+
   it("capud: the medieval tricks, after the others: d/t, caput (latin-words.com)", () => {
     expect(outputLines("capud")).toEqual([
       "Word mod d/t",

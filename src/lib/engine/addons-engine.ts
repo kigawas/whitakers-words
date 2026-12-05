@@ -260,7 +260,9 @@ export function tryPrefixes(
   const results: AddonResult[] = [];
   for (const prefix of prefixes) {
     if (results.length > 0 && prefix.entr.root !== "PACK") continue;
-    const fix = prefix.fix.toLowerCase();
+    // Ada matches the fix as written (word_package.adb:1165) against the
+    // lowercased word, so its numeral prefixes II, V and X never match.
+    const fix = prefix.fix;
     if (word.length <= fix.length) continue;
 
     if (word.startsWith(fix)) {
