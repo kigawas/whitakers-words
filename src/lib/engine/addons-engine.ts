@@ -248,7 +248,7 @@ export function tryTackons(
  * Like Ada's Apply_Prefix (word_package.adb:1199), it accepts only the first
  * prefix, in ADDONS order, that reads the word: ambibat is amb + ibat, not
  * also am + bibat. The PACK prefixes (Ada's tickons, which it tries in
- * another pass) are still tried after it.
+ * another pass, only before a qu- or cu- word) are still tried after it.
  */
 export function tryPrefixes(
   word: string,
@@ -265,6 +265,9 @@ export function tryPrefixes(
 
     if (word.startsWith(fix)) {
       const rest = word.slice(fix.length);
+      // Ada reads a PACK prefix (a tickon) only before a qu- or cu- word of
+      // three letters or more (word_package.adb:1789-1791): not si + vae.
+      if (prefix.entr.root === "PACK" && !(rest.length >= 3 && /^(qu|cu)/.test(rest))) continue;
       // Check connect character
       if (prefix.connect && prefix.connect !== " " && prefix.connect.length > 0) {
         if (rest.length > 0 && rest.charAt(0) === prefix.connect.toLowerCase()) {

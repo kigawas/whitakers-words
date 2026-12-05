@@ -488,6 +488,16 @@ describe("ada-compat: a prefix takes only words of its root", () => {
     expect(lines[0]).toBe("si                   PREFIX");
     expect(lines).toContainEqual("qu.is                PRON   1 0 DAT P X");
   });
+
+  it("sicui: so do the cu- pronouns, as short as three letters (latin-words.com)", () => {
+    // Ada prints the pronoun's meanings without the port's headwords (#41)
+    const lines = outputLines("sicui");
+    expect(lines.slice(0, 3)).toEqual([
+      "si                   PREFIX",
+      "if, when, in so much, even if (assumed fact/wish/unfinished, w/qui);",
+      "cu.i                 PRON   1 0 DAT S X",
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -705,6 +715,36 @@ describe("word output checks", () => {
       "her.o                N      2 1 ABL S M",
       "herus, heri  N (2nd) M   [FXXEE]    Medieval  uncommon",
       "master, lord; owner, proprietor;",
+    ]);
+  });
+
+  it("sivae: a PACK prefix (Ada's tickon) only comes before qu-/cu-, so ae/e reads it (latin-words.com)", () => {
+    expect(outputLines("sivae")).toEqual([
+      "Word mod ae/e",
+      "An internal 'ae' might be rendered by 'e'",
+      "sive                 CONJ",
+      "sive  CONJ   [XXXAX]",
+      "or if; or; [sive ... sive => whether ... or];",
+    ]);
+  });
+
+  it("eccoe: so ec- doesn't take co.e, and oe/e reads it (latin-words.com)", () => {
+    expect(outputLines("eccoe")).toEqual([
+      "Word mod oe/e",
+      "An internal 'oe' might be rendered by 'e'",
+      "ecce                 INTERJ",
+      "ecce  INTERJ   [XXXAX]",
+      "behold! see! look! there! here! [ecce eum => here he is];",
+    ]);
+  });
+
+  it("necessae: so ne- doesn't take cess.ae, and ae/e reads it (latin-words.com)", () => {
+    expect(outputLines("necessae")).toEqual([
+      "Word mod ae/e",
+      "An internal 'ae' might be rendered by 'e'",
+      "necesse              ADJ    9 9 X   X X POS",
+      "necesse, undeclined  ADJ   [XXXBO]",
+      "necessary, essential; unavoidable, compulsory, inevitable; a natural law; true;",
     ]);
   });
 
