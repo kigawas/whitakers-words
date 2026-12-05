@@ -37,6 +37,7 @@ export interface WordAnalysisOutput {
   addonResults?: readonly AddonResult[];
   trickAnnotations?: readonly string[];
   trickResults?: readonly ParseResult[];
+  trickSyncope?: SyncopeResult | null;
   sluryResult?: SluryResult | null;
   syncopeResult?: SyncopeResult | null;
   twoWordResult?: TwoWordResult | null;
@@ -108,6 +109,7 @@ export function formatWordAnalysis(analysis: WordAnalysisOutput): string {
       lines.push(...block);
     }
   }
+  if (analysis.trickSyncope) pushSyncope(analysis.trickSyncope);
 
   // Syncope results
   if (analysis.syncopeResult) pushSyncope(analysis.syncopeResult);

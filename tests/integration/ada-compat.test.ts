@@ -684,6 +684,40 @@ describe("word output checks", () => {
     expect(lines).toContainEqual(expect.stringContaining("VPAR"));
   });
 
+  it("elissae: a trick's word is read with its syncope, elisse as elisisse (expected:17162)", () => {
+    expect(outputLines("elissae")).toEqual([
+      "Word mod ae/e",
+      "An internal 'ae' might be rendered by 'e'",
+      "Syncope s/x => +is",
+      "Syncopated perfect sometimes drops the 'is' after 's' or 'x'",
+      "elis.isse            V      3 1 PERF ACTIVE  INF 0 X",
+      "elido, elidere, elisi, elisus  V (3rd)   [XXXDX]    lesser",
+      "strike or dash out; expel; shatter; crush out; strangle; destroy;",
+    ]);
+  });
+
+  it("norhis: a trick read through its syncope ends the word, no Two words (latin-words.com)", () => {
+    expect(outputLines("norhis")).toEqual([
+      "Word mod h/",
+      "An internal 'h' might be rendered by ''",
+      "Syncope   r => v.r",
+      "Syncopated perfect often drops the 'v' and contracts vowel",
+      "nov.eris             V      3 1 PERF ACTIVE  SUB 2 S",
+      "nov.eris             V      3 1 FUTP ACTIVE  IND 2 S",
+      "nosco, noscere, novi, notus  V (3rd) TRANS   [XXXAO]",
+      "get to know; learn, find out; become cognizant of/acquainted/familiar with;",
+      "examine, study, inspect; try (case); recognize, accept as valid/true; recall;",
+      "nov.eris             V      1 1 PRES PASSIVE SUB 2 S",
+      "novo, novare, novavi, novatus  V (1st)   [XXXDX]    lesser",
+      "make new, renovate; renew, refresh, change;",
+      "nov.eris             V      3 1 PERF ACTIVE  SUB 2 S",
+      "nov.eris             V      3 1 FUTP ACTIVE  IND 2 S",
+      "novi, novisse, notus  V (3rd) PERFDEF   [XXXDX]    lesser",
+      "know, know of; know how, be able (to); experience;  (PERF form, PRES force);",
+      "know; be familiar/acquainted/conversant with/aware of; accept, recognize;",
+    ]);
+  });
+
   it("equus: NOM S M only, no neuter ACC", () => {
     const lines = outputLines("equus");
     expect(lines).toContainEqual(expect.stringContaining("NOM S M"));

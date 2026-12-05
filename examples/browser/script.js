@@ -396,6 +396,7 @@ function renderWord(word, analysis) {
       parts.push(renderEntryGroup(group, "trick"));
     }
   }
+  if (analysis.trickSyncope) renderSyncope(analysis.trickSyncope);
 
   // Two-word split results
   if (analysis.twoWordResult) {

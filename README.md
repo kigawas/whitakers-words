@@ -131,6 +131,7 @@ interface WordAnalysis {
   addonResults: readonly AddonResult[];            // matches after stripping prefixes/suffixes/enclitics
   trickAnnotations: readonly string[];             // human-readable trick descriptions applied
   trickResults: readonly ParseResult[];            // matches after spelling transformations
+  trickSyncope: SyncopeResult | null;              // the transformed word's syncopated perfect match
   sluryResult: SluryResult | null;                 // slurred/elided form match
   syncopeResult: SyncopeResult | null;             // syncopated perfect form match
   twoWordResult: TwoWordResult | null;             // compound word split (e.g., "mecum")
