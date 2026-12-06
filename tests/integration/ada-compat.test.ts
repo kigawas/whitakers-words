@@ -2133,6 +2133,11 @@ describe("ada-compat: two-word splits", () => {
   it("regishuiusmodi: no split, as the right half ends in -modi over one reading (latin-words.com)", () => {
     expect(engine.parseWord("regishuiusmodi").twoWordResult).toBeNull();
   });
+
+  it("siana, perens: no left half that is a common prefix, so both are UNKNOWN (latin-words.com)", () => {
+    expect(outputLines("siana")).toEqual([]);
+    expect(outputLines("perens")).toEqual([]);
+  });
 });
 
 // ---------------------------------------------------------------------------
