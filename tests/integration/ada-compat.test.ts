@@ -519,6 +519,24 @@ describe("ada-compat: a prefix takes only words of its root", () => {
       "cu.i                 PRON   1 0 DAT S X",
     ]);
   });
+
+  it("svperamo, circvmamo: a prefix's u matches a v after its first letter (latin-words.com)", () => {
+    const amo = [
+      "am.o                 V      1 1 PRES ACTIVE  IND 1 S",
+      "amo, amare, amavi, amatus  V (1st)   [XXXAO]",
+      "love, like; fall in love with; be fond of; have a tendency to;",
+    ];
+    expect(outputLines("svperamo")).toEqual([
+      "super                PREFIX",
+      "super-, over, above, upon; from above; over and above;",
+      ...amo,
+    ]);
+    expect(outputLines("circvmamo")).toEqual([
+      "circum               PREFIX",
+      "- around, about, near;",
+      ...amo,
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------

@@ -260,12 +260,10 @@ export function tryPrefixes(
   const results: AddonResult[] = [];
   for (const prefix of prefixes) {
     if (results.length > 0 && prefix.entr.root !== "PACK") continue;
-    // Ada matches the fix as written (word_package.adb:1165) against the
-    // lowercased word, so its numeral prefixes II, V and X never match.
     const fix = prefix.fix;
     if (word.length <= fix.length) continue;
 
-    if (word.startsWith(fix)) {
+    if (matchesPrefix(word, fix)) {
       const rest = word.slice(fix.length);
       // Ada reads a PACK prefix (a tickon) only before a qu- or cu- word of
       // three letters or more (word_package.adb:1789-1791): not si + vae.
@@ -299,6 +297,25 @@ export function tryPrefixes(
     }
   }
   return results;
+}
+
+/**
+ * Whether the word starts with the prefix as Ada matches it. Word compares
+ * the first letter as written (word_package.adb:1165), against the
+ * lowercased word, so the numeral prefixes II, V and X never match.
+ * Subtract_Prefix compares the rest with Equ (addons_package.adb:27-49),
+ * where u and v are the same letter: svperamo is super + amo.
+ */
+function matchesPrefix(word: string, fix: string): boolean {
+  if (word[0] !== fix[0]) return false;
+  for (let i = 1; i < fix.length; i++) {
+    const c = word[i];
+    const d = fix[i];
+    if (c === d) continue;
+    if ((d === "u" || d === "v") && (c === "u" || c === "v")) continue;
+    return false;
+  }
+  return true;
 }
 
 /**
