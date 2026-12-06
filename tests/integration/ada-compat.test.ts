@@ -646,6 +646,19 @@ describe("word output checks", () => {
     ]);
   });
 
+  it("comiugis, collere: the slur's flop keeps the flip's explanation (latin-words.com)", () => {
+    // Try_Slury's Flip_Flop explains X2 => X1 as "X1 may be rendered by X2"
+    // too (tricks.adb:917-921), where Try_Tricks' says "X2 ... by X1".
+    expect(outputLines("comiugis").slice(0, 2)).toEqual([
+      "Word mod com/con",
+      "An initial 'con' may be rendered by 'com'",
+    ]);
+    expect(outputLines("collere").slice(0, 2)).toEqual([
+      "Word mod coll/conl",
+      "An initial 'conl' may be rendered by 'coll'",
+    ]);
+  });
+
   it("ludica: suffix stripping ic, finds ludus", () => {
     const lines = outputLines("ludica");
     expect(lines).toContainEqual(expect.stringContaining("SUFFIX"));
