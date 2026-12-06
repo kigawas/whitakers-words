@@ -11,8 +11,8 @@
 // cases, if there is a possible syncope it is the correct parse."
 //
 // Each rule scans the word right-to-left for a pattern, inserts the missing
-// characters, and re-analyzes. Only accepted if a reading is a verb (V)
-// with key=3 (perfect system).
+// characters, and re-analyzes. Only accepted if the last reading, in Word's
+// order, is a verb (V) with key=3 (perfect system); s => vis needs only one.
 // ---------------------------------------------------------------------------
 
 import type { DictionaryIndex } from "./dictionary-index.js";
@@ -100,7 +100,8 @@ const SYNCOPE_RULES: SyncopeRule[] = [
 
 /**
  * Try syncope transformations on a word. Returns the first successful
- * syncope result (expanded form that parses as a perfect-system verb).
+ * syncope result: an expanded form whose last reading in Word's order is a
+ * perfect-system verb (for s => vis, any of its readings).
  */
 export function trySyncope(
   word: string,

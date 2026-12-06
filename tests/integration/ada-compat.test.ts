@@ -2251,6 +2251,22 @@ describe("ada-compat: syncope readings", () => {
     ]);
   });
 
+  it("disi: s => vis keeps divisi's readings, though the last is divisus N (latin-words.com)", () => {
+    // Ada keeps this rule's readings whatever the last is (tricks.adb:131-144).
+    // Its explanation line is blank, as the last isn't a perfect; the port's isn't.
+    const lines = outputLines("disi");
+    expect(lines[0]).toBe("Syncope   s => vis");
+    expect(lines.slice(2)).toEqual([
+      "divis.i              V      3 1 PERF ACTIVE  IND 1 S",
+      "divido, dividere, divisi, divisus  V (3rd)   [XXXAX]",
+      "divis.i              VPAR   3 1 GEN S M PERF PASSIVE PPL",
+      "divis.i              VPAR   3 1 GEN S N PERF PASSIVE PPL",
+      "divis.i              VPAR   3 1 NOM P M PERF PASSIVE PPL",
+      "divis.i              VPAR   3 1 VOC P M PERF PASSIVE PPL",
+      "divide; separate, break up; share, distribute; distinguish;",
+    ]);
+  });
+
   it("paris: so does paveris, with paveo's present (latin-words.com)", () => {
     expect(outputLines("paris")).toContainEqual(
       "pav.eris             V      2 1 PRES PASSIVE IND 2 S",
