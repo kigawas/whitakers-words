@@ -1917,6 +1917,23 @@ describe("ada-compat: the shortened imperative", () => {
   });
 });
 
+// Ada tries the fixes, the tricks and Two words only when nothing has read
+// so far (Pa_Last = 0, parse.adb:684, 896), before List_Sweep drops anything.
+describe("ada-compat: readings the sweep drops still stop the later passes", () => {
+  it("respic, eic, adgnosc, ignesc: a dropped imperative stops the prefixes and suffixes (latin-words.com)", () => {
+    for (const word of ["respic", "eic", "adgnosc", "ignesc"]) {
+      expect(outputLines(word), word).toEqual([]);
+    }
+  });
+
+  it("sequae: a trick that reads only dropped readings stops Two words (latin-words.com)", () => {
+    expect(rawLines("sequae")).toEqual([
+      "Word mod ae/e",
+      "An internal 'ae' might be rendered by 'e'",
+    ]);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // idem (PRON 4 2, "w/-dem ONLY") shares its stems with is, ea, id. Ada prints
 // it wherever one of its endings fits and List_Sweep keeps it.
@@ -2156,6 +2173,65 @@ describe("ada-compat: two-word splits", () => {
   it("siana, perens: no left half that is a common prefix, so both are UNKNOWN (latin-words.com)", () => {
     expect(outputLines("siana")).toEqual([]);
     expect(outputLines("perens")).toEqual([]);
+  });
+
+  // Double_Consonants returns only from itself, so Try_Tricks goes on to
+  // Two_Words (tricks.adb:757-768). Two_Words overwrites the shared trick
+  // explanation, which Ada prints once, at the first trick line
+  // (list_package.adb:286-302).
+  it("suger, atuis: Two words still runs after a doubled consonant, and explains both (latin-words.com)", () => {
+    expect(rawLines("suger")).toEqual([
+      "Word mod g -> gg",
+      "May be 2 words combined (su+ger) If not obvious, probably incorrect",
+      "Two words",
+    ]);
+    expect(rawLines("atuis")).toEqual([
+      "Word mod t -> tt",
+      "May be 2 words combined (at+uis) If not obvious, probably incorrect",
+      "Two words",
+      "vis                  V      6 2 PRES ACTIVE  IND 2 S",
+      "vis  X   [XXXAX]",
+      "be willing; wish;",
+      "at                   CONJ",
+      "at  CONJ   [XXXAO]",
+      "but, but on the other hand; on the contrary; while, whereas; but yet; at least;",
+      "uis                  N      3 3 NOM S F",
+      "uis                  N      3 3 VOC S F",
+      "u.is                 N      3 3 GEN S F",
+      "u.is                 N      3 3 ACC P F                   Early",
+      "vis, vis  N (3rd) F   [XXXAX]",
+      "strength (sg. only), force, power, might, violence;",
+      "uis                  N      3 3 NOM S F",
+      "uis                  N      3 3 VOC S F",
+      "vis, viris  N (3rd) F   [XXXAX]",
+      "strength (bodily) (pl.), force, power, might, violence; resources; large body;",
+    ]);
+  });
+
+  it("promiset: the doubled consonant's own readings come before Two words (latin-words.com)", () => {
+    expect(rawLines("promiset")).toEqual([
+      "Word mod s -> ss",
+      "May be 2 words combined (promi+set) If not obvious, probably incorrect",
+      "Syncope s/x => +is",
+      "Syncopated perfect sometimes drops the 'is' after 's' or 'x'",
+      "promis.isset         V      3 1 PLUP ACTIVE  SUB 3 S",
+      "promitto, promittere, promisi, promissus  V (3rd)   [XXXAX]",
+      "promise;",
+      "Two words",
+      "prom.i               N      2 1 GEN S M",
+      "prom.i               N      2 1 LOC S M",
+      "prom.i               N      2 1 NOM P M",
+      "prom.i               N      2 1 VOC P M",
+      "promus, promi  N (2nd) M   [XXXDX]    lesser",
+      "butler; steward;",
+      "prom.i               V      3 1 PRES PASSIVE INF 0 X",
+      "promo, promere, prompsi, promptus  V (3rd)   [XXXBX]",
+      "promo, promere, promsi, promptus  V (3rd)   [XXXDX]    lesser",
+      "take/bring out/forth; bring into view; bring out/display on the stage;",
+      "set                  CONJ",
+      "set  CONJ   [XXXBX]",
+      "but, but also; yet; however, but in fact/truth; not to mention; yes but;",
+    ]);
   });
 });
 

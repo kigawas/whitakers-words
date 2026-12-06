@@ -215,12 +215,14 @@ export class WordsEngine {
     // the word's syncope, which Pass reads before them (parse.adb:672-684):
     // "noris" is noveris, not nor- + -is. And so does a Roman numeral, which
     // Pass reads first (parse.adb:655): "vii" is 7, not bii by v/b.
+    // Ada counts readings before List_Sweep drops any (Pa_Last = 0): "respic"
+    // reads respicio's imperative, which the sweep drops, so it is not
+    // re- + spic, and "sequae"'s trick reads seque, so it isn't Two words.
     const addonResults: AddonResult[] = [...reading.addons];
-    const noResults = () =>
-      results.length === 0 &&
+    const noResults = (trickRead = trickAnnotations.length > 0) =>
+      !trickRead &&
+      reading.results.length === 0 &&
       uniqueResults.length === 0 &&
-      trickResults.length === 0 &&
-      trickSyncope === null &&
       addonResults.length === 0 &&
       sluryResult === null &&
       syncopeResult === null &&
@@ -240,6 +242,10 @@ export class WordsEngine {
     let trickAnnotations: string[] = [];
     let trickResults: ParseResult[] = [];
     let trickSyncope: SyncopeResult | null = null;
+    // Ada's Try_Tricks returns after any trick that reads but a doubled
+    // consonant, which returns only from Double_Consonants, so Two words
+    // still runs after it (tricks.adb:757-768): promiset, atuis.
+    let trickStopsTwoWords = false;
 
     // 6. Try prefixes — Ada tries prefix stripping before suffixes.
     if (noResults()) {
@@ -269,6 +275,7 @@ export class WordsEngine {
           trickAnnotations = trickAnnotation(tw.trick);
           trickResults = listSweep(trickParses, sweep);
           trickSyncope = syncope;
+          trickStopsTwoWords = tw.trick.op !== "double_consonant";
           break; // take first successful trick
         }
       }
@@ -287,7 +294,7 @@ export class WordsEngine {
 
     // 9. Two-word splitting — last resort fallback.
     let twoWordResult: TwoWordResult | null = null;
-    if (noResults() && !syncopeResult) {
+    if (noResults(trickStopsTwoWords)) {
       twoWordResult = tryTwoWords(lowerWord, (w) => this.#readWord(w), sweep);
     }
 

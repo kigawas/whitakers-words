@@ -99,11 +99,13 @@ export function formatWordAnalysis(analysis: WordAnalysisOutput): string {
     if (analysis.sluryResult.syncope) pushSyncope(analysis.sluryResult.syncope);
   }
 
-  // Trick results with annotations
-  if (analysis.trickAnnotations) {
-    for (const ann of analysis.trickAnnotations) {
-      lines.push(ann);
-    }
+  // Trick results with annotations. Ada prints one trick explanation per word
+  // (Xxx_Meaning, list_package.adb:286-302), the last written, at the first
+  // trick line: after a doubled consonant, Two words' (promiset).
+  const twoWords = analysis.twoWordResult;
+  const [trickLabel, trickExplanation] = analysis.trickAnnotations ?? [];
+  if (trickLabel !== undefined) {
+    lines.push(trickLabel, twoWords ? twoWords.explanation : (trickExplanation ?? ""));
   }
   if (analysis.trickResults && analysis.trickResults.length > 0) {
     for (const block of mergeByMeaning(groupAndMerge(analysis.trickResults), order)) {
@@ -118,10 +120,10 @@ export function formatWordAnalysis(analysis: WordAnalysisOutput): string {
   // Two words. Ada's Two_Words (tricks.adb:551-588) puts both halves in one
   // parse array with no fix line between them, so the right half's first set
   // sorts with the left half's last (lenaeum: eum's is before lena).
-  if (analysis.twoWordResult) {
-    const tw = analysis.twoWordResult;
+  if (twoWords) {
+    const tw = twoWords;
     lines.push(padRight(tw.label, STEM_DOT_WIDTH));
-    lines.push(tw.explanation);
+    if (trickLabel === undefined) lines.push(tw.explanation);
     const left = { uniques: tw.leftUniques, results: tw.leftResults, addons: tw.leftAddons };
     const [first, rest] = splitFirstSet({
       uniques: tw.rightUniques,
