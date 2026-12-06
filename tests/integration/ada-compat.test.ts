@@ -1898,6 +1898,25 @@ describe("ada-compat: List_Sweep trims archaic and uncommon inflections", () => 
   });
 });
 
+// Ada's List_Sweep keeps V 3 1 PRES ACTIVE IMP 2 S with no ending only when
+// the stem ends in dic, duc, fac or fer (list_sweep.adb:86-107, G&L 130.5).
+describe("ada-compat: the shortened imperative", () => {
+  it("disc, posc, iac, effic, vivisc: no bare imperative (latin-words.com)", () => {
+    for (const word of ["disc", "posc", "iac", "effic", "vivisc"]) {
+      expect(outputLines(word), word).toEqual([]);
+    }
+  });
+
+  it("benedic, educ: compounds of dic and duc keep theirs (latin-words.com)", () => {
+    expect(outputLines("benedic")[0]).toBe("benedic              V      3 1 PRES ACTIVE  IMP 2 S");
+    expect(outputLines("educ")[0]).toBe("educ                 V      3 1 PRES ACTIVE  IMP 2 S");
+  });
+
+  it("visc: s => vis reads vivisc, and the sweep drops it (latin-words.com)", () => {
+    expect(rawLines("visc")).toEqual(["Syncope   s => vis", ""]);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // idem (PRON 4 2, "w/-dem ONLY") shares its stems with is, ea, id. Ada prints
 // it wherever one of its endings fits and List_Sweep keeps it.
