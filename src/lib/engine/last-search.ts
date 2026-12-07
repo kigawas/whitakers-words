@@ -12,9 +12,10 @@
 // Word's Qu pass (Process_Qu_Pronouns and Process_Packons,
 // word_package.adb:1755-1845) searches too, before Prune_Stems, for a word
 // starting qu- or cu-, after a tickon or not, or aliqu- or alicu-. In the
-// fixes pass, that search is the last: its entries, qu- pronouns and packons
-// only, read nothing there. Whether it found any is left out: found is still
-// the replayed search's.
+// fixes pass, that search is the last, and its entries read nothing there:
+// qu- pronouns and packons, and what Search_Dictionaries takes on any search
+// (518-552), sum's blank stem and the entries of a one-letter stem, C or Q.
+// Whether it found any is left out: found is still the replayed search's.
 // ---------------------------------------------------------------------------
 
 import type { PrefixItem, TackonItem } from "../types/addons.js";
@@ -80,9 +81,13 @@ export function lastSearch(word: string, ada: AdaWord): LastSearch {
   pass.slury(word);
   pass.syncope(word);
   pass.enclitic(word);
-  // The fixes pass's own Qu search finds only qu- pronouns and packons
-  // (Load_Pdl, word_package.adb:372-395), which match no Regular inflection
-  // (Reduce_Stem_List's "<=" on a declension, inflections_package.adb:266-278)
+  // The fixes pass's own Qu search finds qu- pronouns and packons (Load_Pdl,
+  // word_package.adb:372-395), which match no Regular inflection
+  // (Reduce_Stem_List's "<=" on a declension, inflections_package.adb:266-278).
+  // It can also find sum's blank stem, which would need a Regular ending that
+  // is the whole word, and none starts with q, c, a tickon or ali-; and C or
+  // Q, whose N 9 8 takes only a blank ending (INFLECTS.LAT:518), so they
+  // read only a one-letter word
   const read = (form: string) =>
     reduceStemList(regularPairs(form, ada.inflIndex), pass.pdl, ada.dictIndex);
   const readings = runsQuSearch(word, ada.tickons) ? [] : read(word);
