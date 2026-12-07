@@ -1,5 +1,4 @@
 import type { UniqueEntry } from "../parsers/uniques.js";
-import { equStr } from "../support/latin-string.js";
 import type { PrefixItem, SuffixItem, TackonItem } from "../types/addons.js";
 import type { PartEntry } from "../types/dictionary.js";
 import type { QualityRecord } from "../types/inflections.js";
@@ -70,12 +69,14 @@ export type WordAddon = TackonResult | PrefixResult;
 
 /**
  * The word without the tackon at its end, or undefined if it does not end in
- * it. Like Ada's Subtract_Tackon, u/v and i/j are alike: "quiuis" ends in "vis".
+ * it. Ada's Subtract_Tackon compares the end with the Equ in addons_package
+ * (addons_package.adb:27-49, 258), with u and v alike but not i and j:
+ * "quiuis" ends in "vis", "quispjam" not in "piam".
  */
 export function subtractTackon(word: string, tack: string): string | undefined {
   if (word.length <= tack.length) return undefined;
   const base = word.slice(0, word.length - tack.length);
-  return equStr(word.slice(base.length), tack) ? base : undefined;
+  return uvFold(word.slice(base.length)) === uvFold(tack) ? base : undefined;
 }
 
 /**
@@ -518,6 +519,7 @@ function subtractSuffix(stem: string, suffix: SuffixItem): string | undefined {
   return base;
 }
 
+/** The text as the Equ in addons_package compares it: v as u (addons_package.adb:27-34). */
 function uvFold(text: string): string {
   return text.replaceAll("v", "u");
 }

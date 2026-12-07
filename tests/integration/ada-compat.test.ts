@@ -1468,6 +1468,20 @@ describe("ada-compat: packon and tackon readings together", () => {
     expect(lines).toContainEqual("qu.i                 PRON   1 0 NOM P M");
     expect(lines).not.toContainEqual(expect.stringContaining("Two words"));
   });
+
+  it("quispjam: not the piam packon, as Subtract_Tackon takes u for v but not j for i, so Two words (latin-words.com)", () => {
+    // Ada's lines from here on differ only by #41's pronoun headwords
+    expect(outputLines("quispjam").slice(0, 8)).toEqual([
+      "Two words",
+      "May be 2 words combined (quis+pjam) If not obvious, probably incorrect",
+      "pj.am                ADJ    1 1 ACC S F POS",
+      "pius, pia -um, -, piissimus -a -um  ADJ   [XXXAO]",
+      "conscientious; upright; faithful; patriotic/dutiful, respectful; righteous/good",
+      "affectionate, tender, devoted, loyal (to family); pious, devout; holy, godly;",
+      "qu.is                PRON   1 0 DAT P X",
+      "qu.is                PRON   1 0 ABL P X",
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------

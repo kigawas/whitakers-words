@@ -223,7 +223,7 @@ The analysis pipeline mirrors Whitaker's original Ada implementation:
 7. If no matches, try **addon stripping** (enclitics like *-que*, *-ne*, *-ve*; prefixes; suffixes). A word that does match is still tried with *-que*, as in Ada: *atque* is also *at* + *-que*. What is left before an enclitic is read as a whole word, so it can carry a tackon of its own: *huiusmodique* is *huius* + *-modi* + *-que*. A suffix whose stem is not in the dictionary can take a prefix: *asentem* is *a-* + *sen* + *-t-*. The prefixes come before the suffixes, unless Ada's last dictionary search found an entry. That search is the word's own, unless a slur, syncope form, tackon or enclitic was tried on it since: *auria*'s finds *aur*, so it reads as *aur* + *-i-* + *a* by two *-i-* suffixes, then as *auri-* + *a*; *anores* is searched last as its syncope's *anoveres*, which finds nothing, so it reads as *an-* + *ores*. When that search found an entry, its entries read the word before any suffix, matched to its stems by length alone, so another word's entry can: *abses* is read by *absis*, found for its syncope's *absises*, and takes no suffix
 8. If still no matches, try **spelling tricks** (ae/e interchange, ph/f, medieval Latin variants, etc.), then **two words**
 
-Dictionary stems and inflection endings use indexed lookup structures for fast retrieval. Latin u/v and i/j equivalence is handled throughout.
+Dictionary stems and inflection endings use indexed lookup structures for fast retrieval. Their lookups take u and v, and i and j, as one letter. Prefixes, suffixes and tackons are cut as Ada's addons_package cuts them, with u and v alike but not i and j: *quispjam* is not *quis* + *-piam*.
 
 ## Data Files
 
