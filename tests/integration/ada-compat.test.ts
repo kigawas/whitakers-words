@@ -610,6 +610,29 @@ describe("word output checks", () => {
     ]);
   });
 
+  it("serasti, corasse: a slur's syncope shows the word's own syncope's explanation, blank as it reads nothing (latin-words.com)", () => {
+    // Syncope resets the one explanation (Xp.Yyy_Meaning, tricks.adb:78),
+    // and Pass runs the word's own syncope after the slur (parse.adb:658-672)
+    expect(rawLines("serasti")).toEqual([
+      "Word mod se/ce",
+      "An initial 'se' may be rendered by 'ce'",
+      "Syncope   s => vis",
+      "",
+      "cerav.isti           V      1 1 PERF ACTIVE  IND 2 S",
+      "cero, cerare, ceravi, ceratus  V (1st) TRANS   [XXXFO]    veryrare",
+      "smear/coat with wax;",
+    ]);
+    expect(rawLines("corasse")).toEqual([
+      "Word mod co/con",
+      "An initial 'co' may be rendered by 'con'",
+      "Syncope s/x => +is",
+      "",
+      "conras.isse          V      3 1 PERF ACTIVE  INF 0 X",
+      "conrado, conradere, conrasi, conrasus  V (3rd) TRANS   [XXXCO]",
+      "rake/sweep/draw together; amass with difficulty, scrape together; scrape off;",
+    ]);
+  });
+
   it("inpure: no prefixes, as the slur reads the word (latin-words.com)", () => {
     expect(outputLines("inpure")).toEqual([
       "Word mod inp/imp",

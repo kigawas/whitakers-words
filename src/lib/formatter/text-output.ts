@@ -75,7 +75,8 @@ export function formatWordAnalysis(analysis: WordAnalysisOutput): string {
   }
 
   // Ada prints a syncope's explanation once per word (Put_Word_Meaning's
-  // Used_Meanings), so the word's own syncope leaves it to a slur's
+  // Used_Meanings), at the first syncope line: a slur's, when it has one,
+  // which carries the word's own syncope's text (engine.ts)
   let syncopeExplained = false;
   const pushSyncope = (syncope: SyncopeResult) => {
     lines.push(padRight(syncope.label, STEM_DOT_WIDTH));

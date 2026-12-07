@@ -191,14 +191,21 @@ export class WordsEngine {
       reading.uniques.length > 0 ||
       reading.addons.length > 0 ||
       romanNumeralResult !== null;
-    const sluryResult = readParsed
-      ? null
-      : trySlury(lowerWord, this.#inflIndex, this.#dictIndex, sweep);
+    const slur = readParsed ? null : trySlury(lowerWord, this.#inflIndex, this.#dictIndex, sweep);
     const isSum = ({ ir: { qual } }: ParseResult) =>
       qual.pofs === "V" && qual.verb.con.which === 5 && qual.verb.con.var === 1;
-    const syncopeResult = [...reading.results, ...(sluryResult?.results ?? [])].some(isSum)
+    const sumReads = [...reading.results, ...(slur?.results ?? [])].some(isSum);
+    const syncopeResult = sumReads
       ? null
       : trySyncope(lowerWord, this.#inflIndex, this.#dictIndex, sweep);
+    // Syncope resets the one explanation (Xp.Yyy_Meaning, tricks.adb:78), and
+    // Pass runs the word's own after the slur's (parse.adb:658-672), so a
+    // slur's syncope shows the word's own explanation, blank when that reads
+    // nothing (serasti).
+    const sluryResult =
+      slur?.syncope && !sumReads
+        ? { ...slur, syncope: { ...slur.syncope, explanation: syncopeResult?.explanation ?? "" } }
+        : slur;
 
     // 5. The enclitics, as Ada's Enclitic tries them after Word: a word that
     // already parses still gets -que, but not -ne, -ve or -est. "atque" is
