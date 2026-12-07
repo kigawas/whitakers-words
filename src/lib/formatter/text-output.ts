@@ -37,6 +37,7 @@ export interface WordAnalysisOutput {
   addonResults?: readonly AddonResult[];
   trickAnnotations?: readonly string[];
   trickResults?: readonly ParseResult[];
+  trickSyncope?: SyncopeResult | null;
   sluryResult?: SluryResult | null;
   syncopeResult?: SyncopeResult | null;
   twoWordResult?: TwoWordResult | null;
@@ -74,7 +75,8 @@ export function formatWordAnalysis(analysis: WordAnalysisOutput): string {
   }
 
   // Ada prints a syncope's explanation once per word (Put_Word_Meaning's
-  // Used_Meanings), so the word's own syncope leaves it to a slur's
+  // Used_Meanings), at the first syncope line: a slur's, when it has one,
+  // which carries the word's own syncope's text (engine.ts)
   let syncopeExplained = false;
   const pushSyncope = (syncope: SyncopeResult) => {
     lines.push(padRight(syncope.label, STEM_DOT_WIDTH));
@@ -97,17 +99,20 @@ export function formatWordAnalysis(analysis: WordAnalysisOutput): string {
     if (analysis.sluryResult.syncope) pushSyncope(analysis.sluryResult.syncope);
   }
 
-  // Trick results with annotations
-  if (analysis.trickAnnotations) {
-    for (const ann of analysis.trickAnnotations) {
-      lines.push(ann);
-    }
+  // Trick results with annotations. Ada prints one trick explanation per word
+  // (Xxx_Meaning, list_package.adb:286-302), the last written, at the first
+  // trick line: after a doubled consonant, Two words' (promiset).
+  const twoWords = analysis.twoWordResult;
+  const [trickLabel, trickExplanation] = analysis.trickAnnotations ?? [];
+  if (trickLabel !== undefined) {
+    lines.push(trickLabel, twoWords ? twoWords.explanation : (trickExplanation ?? ""));
   }
   if (analysis.trickResults && analysis.trickResults.length > 0) {
     for (const block of mergeByMeaning(groupAndMerge(analysis.trickResults), order)) {
       lines.push(...block);
     }
   }
+  if (analysis.trickSyncope) pushSyncope(analysis.trickSyncope);
 
   // Syncope results
   if (analysis.syncopeResult) pushSyncope(analysis.syncopeResult);
@@ -115,10 +120,10 @@ export function formatWordAnalysis(analysis: WordAnalysisOutput): string {
   // Two words. Ada's Two_Words (tricks.adb:551-588) puts both halves in one
   // parse array with no fix line between them, so the right half's first set
   // sorts with the left half's last (lenaeum: eum's is before lena).
-  if (analysis.twoWordResult) {
-    const tw = analysis.twoWordResult;
+  if (twoWords) {
+    const tw = twoWords;
     lines.push(padRight(tw.label, STEM_DOT_WIDTH));
-    lines.push(tw.explanation);
+    if (trickLabel === undefined) lines.push(tw.explanation);
     const left = { uniques: tw.leftUniques, results: tw.leftResults, addons: tw.leftAddons };
     const [first, rest] = splitFirstSet({
       uniques: tw.rightUniques,
@@ -241,7 +246,9 @@ function pushAddon(
 ): void {
   const addonName = ar.type === "tackon" ? ar.addon.word : ar.addon.fix;
   lines.push(`${addonName.padEnd(STEM_DOT_WIDTH)}${ar.type.toUpperCase()}`);
-  lines.push(truncateMeaning(ar.addon.mean));
+  // Every ADDONS.LAT addon has a meaning; an adverb's "e" line after the
+  // first has none, as Ada prints Fix_Adverb's caption once (fix-adverb.ts)
+  if (ar.addon.mean !== "") lines.push(truncateMeaning(ar.addon.mean));
   const base =
     ar.type === "tackon"
       ? { uniques: ar.baseUniques ?? [], results: ar.baseResults, addons: ar.baseAddons ?? [] }

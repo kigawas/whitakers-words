@@ -248,7 +248,7 @@ export function tryTackons(
  * Like Ada's Apply_Prefix (word_package.adb:1199), it accepts only the first
  * prefix, in ADDONS order, that reads the word: ambibat is amb + ibat, not
  * also am + bibat. The PACK prefixes (Ada's tickons, which it tries in
- * another pass) are still tried after it.
+ * another pass, only before a qu- or cu- word) are still tried after it.
  */
 export function tryPrefixes(
   word: string,
@@ -260,11 +260,14 @@ export function tryPrefixes(
   const results: AddonResult[] = [];
   for (const prefix of prefixes) {
     if (results.length > 0 && prefix.entr.root !== "PACK") continue;
-    const fix = prefix.fix.toLowerCase();
+    const fix = prefix.fix;
     if (word.length <= fix.length) continue;
 
-    if (word.startsWith(fix)) {
+    if (matchesPrefix(word, fix)) {
       const rest = word.slice(fix.length);
+      // Ada reads a PACK prefix (a tickon) only before a qu- or cu- word of
+      // three letters or more (word_package.adb:1789-1791): not si + vae.
+      if (prefix.entr.root === "PACK" && !(rest.length >= 3 && /^(qu|cu)/.test(rest))) continue;
       // Check connect character
       if (prefix.connect && prefix.connect !== " " && prefix.connect.length > 0) {
         if (rest.length > 0 && rest.charAt(0) === prefix.connect.toLowerCase()) {
@@ -297,14 +300,36 @@ export function tryPrefixes(
 }
 
 /**
+ * Whether the word starts with the prefix as Ada matches it. Word compares
+ * the first letter as written (word_package.adb:1165), against the
+ * lowercased word, so the numeral prefixes II, V and X never match.
+ * Subtract_Prefix compares the rest with Equ (addons_package.adb:27-49),
+ * where u and v are the same letter: svperamo is super + amo.
+ */
+function matchesPrefix(word: string, fix: string): boolean {
+  if (word[0] !== fix[0]) return false;
+  for (let i = 1; i < fix.length; i++) {
+    const c = word[i];
+    const d = fix[i];
+    if (c === d) continue;
+    if ((d === "u" || d === "v") && (c === "u" || c === "v")) continue;
+    return false;
+  }
+  return true;
+}
+
+/**
  * Whether a prefix can attach to a reading, as in Ada's Reduce_Stem_List
  * (word_package.adb:844-863): never to an abbreviation, INTERJ or CONJ, and
  * only to an entry of the prefix's root, unless the root is X. So e (V) takes
  * no noun (echus is not e + chus), and per (ADJ) no verb. A PACK prefix (si,
  * ec, nescio) is one of Ada's tickons, which it applies to qu- pronouns in
- * another pass, so it keeps every reading.
+ * another pass, so it keeps every reading. Ada takes the prefix off a stem,
+ * and only off one longer than it (Subtract_Prefix, addons_package.adb:276),
+ * so a reading with no stem left is never a prefix's: aerat is not a- + .erat.
  */
 function prefixTakes(prefix: PrefixItem, r: ParseResult): boolean {
+  if (r.stem === "") return false;
   const { root } = prefix.entr;
   if (root === "PACK") return true;
   const part = r.de.part;

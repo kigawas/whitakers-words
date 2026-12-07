@@ -186,14 +186,15 @@ function tryFlipFlopOp(word: string, x1: string, x2: string, tword: Tword): Slur
       };
     }
   }
-  // x2 → x1
+  // x2 → x1, explained as x1 → x2 still (tricks.adb:917-921): comiugis is
+  // "Word mod com/con", "An initial 'con' may be rendered by 'com'"
   if (word.length >= x2.length + 2 && word.startsWith(x2)) {
     const transformed = x1 + word.slice(x2.length);
     const read = tword(transformed);
     if (read) {
       return {
         label: `Word mod ${x2}/${x1}`,
-        explanation: `An initial '${x2}' may be rendered by '${x1}'`,
+        explanation: `An initial '${x1}' may be rendered by '${x2}'`,
         ...read,
       };
     }

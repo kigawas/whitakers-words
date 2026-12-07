@@ -313,10 +313,10 @@ describe("trimOutput", () => {
   });
 
   it("off: so does a suffix's base", () => {
-    expect(lines("noris").filter((l) => l.startsWith("nor.is"))).toEqual([
-      "nor.is               N      3 1 GEN S M",
-      "nor.is               N      3 1 NOM P M                   Archaic",
-      "nor.is               N      3 1 ACC P M                   uncommon",
+    expect(lines("doris").filter((l) => l.startsWith("dor.is"))).toEqual([
+      "dor.is               N      3 1 GEN S M",
+      "dor.is               N      3 1 NOM P M                   Archaic",
+      "dor.is               N      3 1 ACC P M                   uncommon",
     ]);
   });
 
@@ -361,6 +361,11 @@ describe("entryOrder", () => {
 
   it("frequency: so does a tackon's base", () => {
     expect(forms("venisque", byFrequency)).toEqual(["venio", "vena", "veneo", "venum"]);
+  });
+
+  it("frequency: so does a trick's syncope (parhant: paveo, B, before pasco, D)", () => {
+    expect(forms("parhant")).toEqual(["paro", "pasco", "paveo"]);
+    expect(forms("parhant", byFrequency)).toEqual(["paro", "paveo", "pasco"]);
   });
 
   it("frequency: labor and labos share their readings, though laboro is between them in the dictionary", () => {

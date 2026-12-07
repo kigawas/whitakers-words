@@ -39,6 +39,25 @@ const parses = (r: WordReading) =>
   r.results.length > 0 || r.uniques.length > 0 || r.addons.length > 0;
 
 /**
+ * Ada's Common_Prefix (trick_tables.adb:31-50): prefixes that are also words,
+ * mostly prepositions, which Two_Words never takes as the left half
+ * (tricks.adb:558): "perens" is not per + ens.
+ */
+const COMMON_PREFIXES = new Set([
+  "dis",
+  "ex",
+  "in",
+  "per",
+  "prae",
+  "pro",
+  "re",
+  "si",
+  "sub",
+  "super",
+  "trans",
+]);
+
+/**
  * Whether the reading ends in a tackon or packon with one reading under it.
  * Ada rejects such a right half, as the next-to-last entry of its parse array
  * is then the tackon: "regishuiusmodi" (huius + modi) is not split, but
@@ -70,6 +89,7 @@ export function tryTwoWords(
   for (let i = 2; i <= word.length - 3; i++) {
     const left = word.slice(0, i);
     const right = word.slice(i);
+    if (COMMON_PREFIXES.has(left)) continue;
 
     const leftReading = readWord(left);
     if (!parses(leftReading)) continue;

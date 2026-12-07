@@ -20,6 +20,14 @@ function outputLines(word: string): string[] {
     .filter((l) => l.length > 0);
 }
 
+/** The word's output lines, blank lines kept. */
+function rawLines(word: string): string[] {
+  return engine
+    .formatWord(word)
+    .split("\n")
+    .map((l) => l.trimEnd());
+}
+
 /** The run of `count` lines starting at the first line that starts with `first`. */
 function block(word: string, first: string, count: number): string[] {
   const lines = outputLines(word);
@@ -357,11 +365,24 @@ describe("ada-compat: syncope", () => {
     expect(lines).toContainEqual(expect.stringContaining("audio, audire, audivi, auditus"));
   });
 
-  it("noris: shows syncope r => v.r for nosco", () => {
-    const lines = outputLines("noris");
-    expect(lines).toContainEqual("Syncope   r => v.r");
-    expect(lines).toContainEqual(expect.stringContaining("nov.eris"));
-    expect(lines).toContainEqual(expect.stringContaining("nosco, noscere, novi, notus"));
+  it("noris: the syncope reads it, so no suffix is tried (expected:1746)", () => {
+    expect(outputLines("noris")).toEqual([
+      "Syncope   r => v.r",
+      "Syncopated perfect often drops the 'v' and contracts vowel",
+      "nov.eris             V      3 1 PERF ACTIVE  SUB 2 S",
+      "nov.eris             V      3 1 FUTP ACTIVE  IND 2 S",
+      "nosco, noscere, novi, notus  V (3rd) TRANS   [XXXAO]",
+      "get to know; learn, find out; become cognizant of/acquainted/familiar with;",
+      "examine, study, inspect; try (case); recognize, accept as valid/true; recall;",
+      "nov.eris             V      1 1 PRES PASSIVE SUB 2 S",
+      "novo, novare, novavi, novatus  V (1st)   [XXXDX]    lesser",
+      "make new, renovate; renew, refresh, change;",
+      "nov.eris             V      3 1 PERF ACTIVE  SUB 2 S",
+      "nov.eris             V      3 1 FUTP ACTIVE  IND 2 S",
+      "novi, novisse, notus  V (3rd) PERFDEF   [XXXDX]    lesser",
+      "know, know of; know how, be able (to); experience;  (PERF form, PRES force);",
+      "know; be familiar/acquainted/conversant with/aware of; accept, recognize;",
+    ]);
   });
 
   it("petisti: shows syncope s => vis for peto", () => {
@@ -369,6 +390,27 @@ describe("ada-compat: syncope", () => {
     expect(lines).toContainEqual("Syncope   s => vis");
     expect(lines).toContainEqual("petiv.isti           V      3 1 PERF ACTIVE  IND 2 S");
     expect(lines).toContainEqual(expect.stringContaining("peto, petere, petivi, petitus"));
+  });
+
+  it("trii: a syncope whose last reading isn't a perfect fails, so tri- reads it (latin-words.com)", () => {
+    // trivi's last reading, by dictionary line, is trivium's N; Ada's Syncope
+    // checks only that one, so it tries the prefixes
+    expect(outputLines("trii")).toEqual([
+      "tri                  PREFIX",
+      "three; (also used to represent many times, persistant, extreme, gross);",
+      "i                    V      6 1 PRES ACTIVE  IMP 2 S",
+      "eo, ire, ivi(ii), itus  V   [XXXAX]",
+      "go, walk; march, advance; pass; flow; pass (time); ride; sail;",
+      "i                    PRON   4 2 NOM S M",
+      "i                    PRON   4 2 NOM S N",
+      "i                    PRON   4 2 ACC S N",
+      "idem, eadem, idem  PRON   [XXXAX]",
+      "(w/-dem ONLY, idem, eadem, idem) same, the same, the very same, also;",
+    ]);
+  });
+
+  it("cihi: so does a trick's, civi ending in civis: Ada has it UNKNOWN (latin-words.com)", () => {
+    expect(outputLines("cihi")).toEqual([]);
   });
 
   it("curare: shows syncope for syncopated curavere", () => {
@@ -475,6 +517,34 @@ describe("ada-compat: a prefix takes only words of its root", () => {
     expect(lines[0]).toBe("si                   PREFIX");
     expect(lines).toContainEqual("qu.is                PRON   1 0 DAT P X");
   });
+
+  it("sicui: so do the cu- pronouns, as short as three letters (latin-words.com)", () => {
+    // Ada prints the pronoun's meanings without the port's headwords (#41)
+    const lines = outputLines("sicui");
+    expect(lines.slice(0, 3)).toEqual([
+      "si                   PREFIX",
+      "if, when, in so much, even if (assumed fact/wish/unfinished, w/qui);",
+      "cu.i                 PRON   1 0 DAT S X",
+    ]);
+  });
+
+  it("svperamo, circvmamo: a prefix's u matches a v after its first letter (latin-words.com)", () => {
+    const amo = [
+      "am.o                 V      1 1 PRES ACTIVE  IND 1 S",
+      "amo, amare, amavi, amatus  V (1st)   [XXXAO]",
+      "love, like; fall in love with; be fond of; have a tendency to;",
+    ];
+    expect(outputLines("svperamo")).toEqual([
+      "super                PREFIX",
+      "super-, over, above, upon; from above; over and above;",
+      ...amo,
+    ]);
+    expect(outputLines("circvmamo")).toEqual([
+      "circum               PREFIX",
+      "- around, about, near;",
+      ...amo,
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -540,6 +610,29 @@ describe("word output checks", () => {
     ]);
   });
 
+  it("serasti, corasse: a slur's syncope shows the word's own syncope's explanation, blank as it reads nothing (latin-words.com)", () => {
+    // Syncope resets the one explanation (Xp.Yyy_Meaning, tricks.adb:78),
+    // and Pass runs the word's own syncope after the slur (parse.adb:658-672)
+    expect(rawLines("serasti")).toEqual([
+      "Word mod se/ce",
+      "An initial 'se' may be rendered by 'ce'",
+      "Syncope   s => vis",
+      "",
+      "cerav.isti           V      1 1 PERF ACTIVE  IND 2 S",
+      "cero, cerare, ceravi, ceratus  V (1st) TRANS   [XXXFO]    veryrare",
+      "smear/coat with wax;",
+    ]);
+    expect(rawLines("corasse")).toEqual([
+      "Word mod co/con",
+      "An initial 'co' may be rendered by 'con'",
+      "Syncope s/x => +is",
+      "",
+      "conras.isse          V      3 1 PERF ACTIVE  INF 0 X",
+      "conrado, conradere, conrasi, conrasus  V (3rd) TRANS   [XXXCO]",
+      "rake/sweep/draw together; amass with difficulty, scrape together; scrape off;",
+    ]);
+  });
+
   it("inpure: no prefixes, as the slur reads the word (latin-words.com)", () => {
     expect(outputLines("inpure")).toEqual([
       "Word mod inp/imp",
@@ -550,6 +643,19 @@ describe("word output checks", () => {
       "impure               ADV    POS",
       "impure, impurius, impurissime  ADV   [XXXDX]    lesser",
       "basely, shamefully, vilely, infamously; impurely;",
+    ]);
+  });
+
+  it("comiugis, collere: the slur's flop keeps the flip's explanation (latin-words.com)", () => {
+    // Try_Slury's Flip_Flop explains X2 => X1 as "X1 may be rendered by X2"
+    // too (tricks.adb:917-921), where Try_Tricks' says "X2 ... by X1".
+    expect(outputLines("comiugis").slice(0, 2)).toEqual([
+      "Word mod com/con",
+      "An initial 'con' may be rendered by 'com'",
+    ]);
+    expect(outputLines("collere").slice(0, 2)).toEqual([
+      "Word mod coll/conl",
+      "An initial 'conl' may be rendered by 'coll'",
     ]);
   });
 
@@ -669,6 +775,208 @@ describe("word output checks", () => {
     expect(lines).toContainEqual("Word mod r -> rr");
     expect(lines).toContainEqual(expect.stringContaining("irrito, irritare"));
     expect(lines).toContainEqual(expect.stringContaining("VPAR"));
+  });
+
+  it("lethalis: a suffix comes before the tricks, lethum + -al, not h/ (latin-words.com)", () => {
+    expect(outputLines("lethalis")).toEqual([
+      "al                   SUFFIX",
+      "-al; of a ~, pertaining to a ~, in a condition of ~, in a state of ~;",
+      "lethal.is            ADJ    3 2 NOM S C POS",
+      "lethal.is            ADJ    3 2 VOC S C POS",
+      "lethal.is            ADJ    3 2 GEN S X POS",
+      "lethal.is            ADJ    3 2 ACC P C POS",
+      "lethum, lethi  N (2nd) N   [XXXES]    uncommon",
+      "death; (usu. violent); Death (personified); manner of dying; P:destruction;",
+    ]);
+  });
+
+  it("adhero: so does a prefix, ad- + herus, not h/ (latin-words.com)", () => {
+    expect(outputLines("adhero")).toEqual([
+      "ad                   PREFIX",
+      "- to, towards, near, for, together (adeo => go to);",
+      "her.o                N      2 1 DAT S M",
+      "her.o                N      2 1 ABL S M",
+      "herus, heri  N (2nd) M   [FXXEE]    Medieval  uncommon",
+      "master, lord; owner, proprietor;",
+    ]);
+  });
+
+  it("aerat: a prefix needs a stem left after it, so not a- + .erat; ae/e reads it (latin-words.com)", () => {
+    expect(outputLines("aerat")).toEqual([
+      "Word mod ae/e",
+      "An initial 'ae' may have replaced usual 'e'",
+      ".erat                V      5 1 IMPF ACTIVE  IND 3 S",
+      "sum, esse, fui, futurus  V   [XXXAX]",
+      "be; exist; (also used to form verb perfect passive tenses) with NOM PERF PPL",
+    ]);
+  });
+
+  it("aesse: so a- takes edo's readings, not sum's .esse (latin-words.com)", () => {
+    expect(outputLines("aesse")).toEqual([
+      "a                    PREFIX",
+      "- away, off; - aside;",
+      "ess.e                VPAR   3 1 VOC S M PERF PASSIVE PPL",
+      "edo, edere, edi, essus  V (3rd) TRANS   [XXXCO]",
+      "es.se                V      7 3 PRES ACTIVE  INF 0 X      Early",
+      "edo, esse, -, -  V TRANS   [XXXCO]",
+      "eat/consume/devour; eat away (fire/water/disease); destroy; spend money on food",
+    ]);
+  });
+
+  it("sivae: a PACK prefix (Ada's tickon) only comes before qu-/cu-, so ae/e reads it (latin-words.com)", () => {
+    expect(outputLines("sivae")).toEqual([
+      "Word mod ae/e",
+      "An internal 'ae' might be rendered by 'e'",
+      "sive                 CONJ",
+      "sive  CONJ   [XXXAX]",
+      "or if; or; [sive ... sive => whether ... or];",
+    ]);
+  });
+
+  it("eccoe: so ec- doesn't take co.e, and oe/e reads it (latin-words.com)", () => {
+    expect(outputLines("eccoe")).toEqual([
+      "Word mod oe/e",
+      "An internal 'oe' might be rendered by 'e'",
+      "ecce                 INTERJ",
+      "ecce  INTERJ   [XXXAX]",
+      "behold! see! look! there! here! [ecce eum => here he is];",
+    ]);
+  });
+
+  it("necessae: so ne- doesn't take cess.ae, and ae/e reads it (latin-words.com)", () => {
+    expect(outputLines("necessae")).toEqual([
+      "Word mod ae/e",
+      "An internal 'ae' might be rendered by 'e'",
+      "necesse              ADJ    9 9 X   X X POS",
+      "necesse, undeclined  ADJ   [XXXBO]",
+      "necessary, essential; unavoidable, compulsory, inevitable; a natural law; true;",
+    ]);
+  });
+
+  it("vaero: Ada's uppercase V PREFIX never matches, so ae/e reads it (latin-words.com)", () => {
+    expect(outputLines("vaero")).toEqual([
+      "Word mod ae/e",
+      "An internal 'ae' might be rendered by 'e'",
+      "ver.o                N      2 1 DAT S M",
+      "ver.o                N      2 1 ABL S M",
+      "Verus, Veri  N (2nd) M   [DLIDZ]    Late  lesser",
+      "Verus; (Emperor Lucius Verus 161-169);",
+      "ver.o                N      2 2 DAT S N",
+      "ver.o                N      2 2 ABL S N",
+      "verum, veri  N (2nd) N   [XXXDX]    lesser",
+      "truth, reality, fact;",
+      "ver.o                ADJ    1 1 DAT S M POS",
+      "ver.o                ADJ    1 1 DAT S N POS",
+      "ver.o                ADJ    1 1 ABL S M POS",
+      "ver.o                ADJ    1 1 ABL S N POS",
+      "verus, vera -um, verior -or -us, verissimus -a -um  ADJ   [XXXAX]",
+      "true, real, genuine, actual; properly named; well founded; right, fair, proper;",
+      "vero                 ADV    POS",
+      "vero  ADV   [XXXAX]",
+      "yes; in truth; certainly; truly, to be sure; however;",
+    ]);
+  });
+
+  it("capud: the medieval tricks, after the others: d/t, caput (latin-words.com)", () => {
+    expect(outputLines("capud")).toEqual([
+      "Word mod d/t",
+      "An internal 'd' might be rendered by 't'",
+      "caput                N      3 2 NOM S N",
+      "caput                N      3 2 VOC S N",
+      "caput                N      3 2 ACC S N",
+      "caput, capitis  N (3rd) N   [XXXAO]",
+      "head; person; life; leader; top; source/mouth (river); capital (punishment);",
+      "heading; chapter, principal division; [~ super pedibus => head over heels];",
+    ]);
+  });
+
+  it("tolo: a medieval trick comes before doubled consonants, tholus by t/th, not tollo (latin-words.com)", () => {
+    expect(outputLines("tolo")).toEqual([
+      "Word mod t/th",
+      "An internal 't' might be rendered by 'th'",
+      "thol.o               N      2 1 DAT S M",
+      "thol.o               N      2 1 ABL S M",
+      "tholus, tholi  N (2nd) M   [XXXDX]    lesser",
+      "circular building with a domed roof, rotunda;",
+    ]);
+  });
+
+  it("inquid: a medieval trick comes before Two words (latin-words.com)", () => {
+    expect(outputLines("inquid")).toEqual([
+      "Word mod d/t",
+      "An internal 'd' might be rendered by 't'",
+      "inqu.it              V      7 2 PRES ACTIVE  IND 3 S",
+      "inqu.it              V      7 2 PERF ACTIVE  IND 3 S",
+      "inquiam, -, -  V   [XXXAX]",
+      "say (defective); (postpositive - for direct quote); [inquiens => saying];",
+      "inquit, -, -  V IMPERS   [XXXDX]    lesser",
+      "it is said, one says;",
+    ]);
+  });
+
+  it("doris: a suffix still comes before the medieval o/u, do + -or, not duris (latin-words.com)", () => {
+    expect(outputLines("doris")).toEqual([
+      "or                   SUFFIX",
+      "the thing of the verb; result of; (abstract noun) amor = love, timor = fear;",
+      "dor.is               N      3 1 GEN S M",
+      "do, dare, dedi, datus  V (1st) TRANS   [XXXAO]",
+      "give; dedicate; sell; pay; grant/bestow/impart/offer/lend; devote; allow; make;",
+      "surrender/give over; send to die; ascribe/attribute; give birth/produce; utter;",
+      "desum, desse, defui, defuturus  V   [BPXDO]    Early  lesser",
+      "be wanting/lacking; fail/miss; abandon/desert, neglect; be away/absent/missing;",
+    ]);
+  });
+
+  it("elissae: a trick's word is read with its syncope, elisse as elisisse (expected:17162)", () => {
+    expect(outputLines("elissae")).toEqual([
+      "Word mod ae/e",
+      "An internal 'ae' might be rendered by 'e'",
+      "Syncope s/x => +is",
+      "Syncopated perfect sometimes drops the 'is' after 's' or 'x'",
+      "elis.isse            V      3 1 PERF ACTIVE  INF 0 X",
+      "elido, elidere, elisi, elisus  V (3rd)   [XXXDX]    lesser",
+      "strike or dash out; expel; shatter; crush out; strangle; destroy;",
+    ]);
+  });
+
+  it("parhant: a trick's readings, then its syncope's (latin-words.com)", () => {
+    expect(outputLines("parhant")).toEqual([
+      "Word mod h/",
+      "An internal 'h' might be rendered by ''",
+      "par.ant              V      1 1 PRES ACTIVE  IND 3 P",
+      "paro, parare, paravi, paratus  V (1st) TRANS   [XXXAO]",
+      "prepare; furnish/supply/provide; produce; obtain/get; buy; raise; put up; plan;",
+      "Syncope   r => v.r",
+      "Syncopated perfect often drops the 'v' and contracts vowel",
+      "pav.erant            V      3 1 PLUP ACTIVE  IND 3 P",
+      "pasco, pascere, pavi, pastus  V (3rd)   [XXXDX]    lesser",
+      "feed, feed on; graze;",
+      "pav.erant            V      2 1 PLUP ACTIVE  IND 3 P",
+      "paveo, pavere, pavi, -  V (2nd)   [XXXBX]",
+      "be frightened or terrified at;",
+    ]);
+  });
+
+  it("norhis: a trick read through its syncope ends the word, no Two words (latin-words.com)", () => {
+    expect(outputLines("norhis")).toEqual([
+      "Word mod h/",
+      "An internal 'h' might be rendered by ''",
+      "Syncope   r => v.r",
+      "Syncopated perfect often drops the 'v' and contracts vowel",
+      "nov.eris             V      3 1 PERF ACTIVE  SUB 2 S",
+      "nov.eris             V      3 1 FUTP ACTIVE  IND 2 S",
+      "nosco, noscere, novi, notus  V (3rd) TRANS   [XXXAO]",
+      "get to know; learn, find out; become cognizant of/acquainted/familiar with;",
+      "examine, study, inspect; try (case); recognize, accept as valid/true; recall;",
+      "nov.eris             V      1 1 PRES PASSIVE SUB 2 S",
+      "novo, novare, novavi, novatus  V (1st)   [XXXDX]    lesser",
+      "make new, renovate; renew, refresh, change;",
+      "nov.eris             V      3 1 PERF ACTIVE  SUB 2 S",
+      "nov.eris             V      3 1 FUTP ACTIVE  IND 2 S",
+      "novi, novisse, notus  V (3rd) PERFDEF   [XXXDX]    lesser",
+      "know, know of; know how, be able (to); experience;  (PERF form, PRES force);",
+      "know; be familiar/acquainted/conversant with/aware of; accept, recognize;",
+    ]);
   });
 
   it("equus: NOM S M only, no neuter ACC", () => {
@@ -1603,6 +1911,42 @@ describe("ada-compat: List_Sweep trims archaic and uncommon inflections", () => 
   });
 });
 
+// Ada's List_Sweep keeps V 3 1 PRES ACTIVE IMP 2 S with no ending only when
+// the stem ends in dic, duc, fac or fer (list_sweep.adb:86-107, G&L 130.5).
+describe("ada-compat: the shortened imperative", () => {
+  it("disc, posc, iac, effic, vivisc: no bare imperative (latin-words.com)", () => {
+    for (const word of ["disc", "posc", "iac", "effic", "vivisc"]) {
+      expect(outputLines(word), word).toEqual([]);
+    }
+  });
+
+  it("benedic, educ: compounds of dic and duc keep theirs (latin-words.com)", () => {
+    expect(outputLines("benedic")[0]).toBe("benedic              V      3 1 PRES ACTIVE  IMP 2 S");
+    expect(outputLines("educ")[0]).toBe("educ                 V      3 1 PRES ACTIVE  IMP 2 S");
+  });
+
+  it("visc: s => vis reads vivisc, and the sweep drops it (latin-words.com)", () => {
+    expect(rawLines("visc")).toEqual(["Syncope   s => vis", ""]);
+  });
+});
+
+// Ada tries the fixes, the tricks and Two words only when nothing has read
+// so far (Pa_Last = 0, parse.adb:684, 896), before List_Sweep drops anything.
+describe("ada-compat: readings the sweep drops still stop the later passes", () => {
+  it("respic, eic, adgnosc, ignesc: a dropped imperative stops the prefixes and suffixes (latin-words.com)", () => {
+    for (const word of ["respic", "eic", "adgnosc", "ignesc"]) {
+      expect(outputLines(word), word).toEqual([]);
+    }
+  });
+
+  it("sequae: a trick that reads only dropped readings stops Two words (latin-words.com)", () => {
+    expect(rawLines("sequae")).toEqual([
+      "Word mod ae/e",
+      "An internal 'ae' might be rendered by 'e'",
+    ]);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // idem (PRON 4 2, "w/-dem ONLY") shares its stems with is, ea, id. Ada prints
 // it wherever one of its endings fits and List_Sweep keeps it.
@@ -1731,15 +2075,22 @@ describe("ada-compat: adjectives converted to adverbs", () => {
     ]);
   });
 
-  it("magnebone: so do both halves of a two-word split (latin-words.com)", () => {
-    // Ada repeats magn.e ADV, once per ADJ reading before it drops duplicates
-    expect(outputLines("magnebone")).toEqual(
-      expect.arrayContaining([
-        "-ly; -ily;  Converting ADJ to ADV",
-        "magn.e               ADV    POS",
-        "bon.e                ADV    POS",
-      ]),
-    );
+  it("magnebone: so do both halves of a two-word split, the last first (latin-words.com)", () => {
+    // Fix_Adverb walks the parse array from the end, and prints its caption
+    // once (Xp.Ppp_Meaning). Ada then repeats magn.e ADV, once per ADJ
+    // reading before it drops duplicates; the port prints it once.
+    const lines = outputLines("magnebone");
+    expect(lines.slice(lines.indexOf("e                    SUFFIX"))).toEqual([
+      "e                    SUFFIX",
+      "-ly; -ily;  Converting ADJ to ADV",
+      "bon.e                ADV    POS",
+      "bonus, bona -um, melior -or -us, optimus -a -um  ADJ   [XXXAO]",
+      "good, honest, brave, noble, kind, pleasant, right, useful; valid; healthy;",
+      "e                    SUFFIX",
+      "magn.e               ADV    POS",
+      "magnus, magna -um, major -or -us, maximus -a -um  ADJ   [XXXAO]",
+      "large/great/big/vast/huge; much; powerful; tall/long/broad; extensive/spacious;",
+    ]);
   });
 
   it("inpure: nothing added, as the slur reads the adverb impure (latin-words.com)", () => {
@@ -1787,6 +2138,73 @@ describe("ada-compat: adjectives converted to adverbs", () => {
       "perfid.e             ADV    POS",
       "perfidus, perfida, perfidum  ADJ   [XXXBX]",
       "faithless, treacherous, false, deceitful;",
+    ]);
+  });
+
+  it("grassime: so does a syncope's (latin-words.com)", () => {
+    expect(rawLines("grassime")).toEqual([
+      "Syncope   s => vis",
+      "",
+      "gravissi.me          ADJ    3 2 VOC S M SUPER",
+      "gravis, grave, gravior -or -us, gravissimus -a -um  ADJ   [XXXAX]",
+      "heavy; painful; important; serious; pregnant; grave, oppressive, burdensome;",
+      "e                    SUFFIX",
+      "-estly; -estily; most -ly, very -ly  Converting ADJ to ADV",
+      "gravissi.me          ADV    SUPER",
+      "gravis, grave, gravior -or -us, gravissimus -a -um  ADJ   [XXXAX]",
+      "heavy; painful; important; serious; pregnant; grave, oppressive, burdensome;",
+    ]);
+  });
+
+  it("grasime: so does the syncope a spelling trick reads (latin-words.com)", () => {
+    expect(rawLines("grasime")).toEqual([
+      "Word mod s -> ss",
+      "A doubled consonant may be rendered by just the single  MEDIEVAL",
+      "Syncope   s => vis",
+      "",
+      "gravissi.me          ADJ    3 2 VOC S M SUPER",
+      "gravis, grave, gravior -or -us, gravissimus -a -um  ADJ   [XXXAX]",
+      "heavy; painful; important; serious; pregnant; grave, oppressive, burdensome;",
+      "e                    SUFFIX",
+      "-estly; -estily; most -ly, very -ly  Converting ADJ to ADV",
+      "gravissi.me          ADV    SUPER",
+      "gravis, grave, gravior -or -us, gravissimus -a -um  ADJ   [XXXAX]",
+      "heavy; painful; important; serious; pregnant; grave, oppressive, burdensome;",
+    ]);
+  });
+
+  it("imerobe, plurime: adverbs of two degrees keep Ada's caption (latin-words.com)", () => {
+    // Ada's one caption is the degree of the first ADJ of the earliest run,
+    // which the port doesn't keep, so each adverb keeps its own: Ada prints
+    // the SUPER caption for imerobe and the POS one for plurime.
+    expect(outputLines("imerobe")).toContainEqual(
+      "-estly; -estily; most -ly, very -ly  Converting ADJ to ADV",
+    );
+    expect(outputLines("plurime")).toContainEqual("-ly; -ily;  Converting ADJ to ADV");
+  });
+
+  it("improse: the word's own syncope's adverb before the slur's (latin-words.com)", () => {
+    expect(rawLines("improse")).toEqual([
+      "Word mod imp/inp",
+      "An initial 'inp' may be rendered by 'imp'",
+      "Syncope   s => vis",
+      "",
+      "inprovis.e           ADJ    1 1 VOC S M POS",
+      "inprovisus, inprovisa, inprovisum  ADJ   [XXXCO]",
+      "unforeseen/unexpected; [de improviso => unexpectedly/suddenly, without warning]",
+      "Syncope   s => vis",
+      "improvis.e           ADJ    1 1 VOC S M POS",
+      "improvisus, improvisa, improvisum  ADJ   [XXXBO]",
+      "unforeseen/unexpected; [de improviso => unexpectedly/suddenly, without warning]",
+      "e                    SUFFIX",
+      "-ly; -ily;  Converting ADJ to ADV",
+      "improvis.e           ADV    POS",
+      "improvisus, improvisa, improvisum  ADJ   [XXXBO]",
+      "unforeseen/unexpected; [de improviso => unexpectedly/suddenly, without warning]",
+      "e                    SUFFIX",
+      "inprovis.e           ADV    POS",
+      "inprovisus, inprovisa, inprovisum  ADJ   [XXXCO]",
+      "unforeseen/unexpected; [de improviso => unexpectedly/suddenly, without warning]",
     ]);
   });
 });
@@ -1837,6 +2255,70 @@ describe("ada-compat: two-word splits", () => {
 
   it("regishuiusmodi: no split, as the right half ends in -modi over one reading (latin-words.com)", () => {
     expect(engine.parseWord("regishuiusmodi").twoWordResult).toBeNull();
+  });
+
+  it("siana, perens: no left half that is a common prefix, so both are UNKNOWN (latin-words.com)", () => {
+    expect(outputLines("siana")).toEqual([]);
+    expect(outputLines("perens")).toEqual([]);
+  });
+
+  // Double_Consonants returns only from itself, so Try_Tricks goes on to
+  // Two_Words (tricks.adb:757-768). Two_Words overwrites the shared trick
+  // explanation, which Ada prints once, at the first trick line
+  // (list_package.adb:286-302).
+  it("suger, atuis: Two words still runs after a doubled consonant, and explains both (latin-words.com)", () => {
+    expect(rawLines("suger")).toEqual([
+      "Word mod g -> gg",
+      "May be 2 words combined (su+ger) If not obvious, probably incorrect",
+      "Two words",
+    ]);
+    expect(rawLines("atuis")).toEqual([
+      "Word mod t -> tt",
+      "May be 2 words combined (at+uis) If not obvious, probably incorrect",
+      "Two words",
+      "vis                  V      6 2 PRES ACTIVE  IND 2 S",
+      "vis  X   [XXXAX]",
+      "be willing; wish;",
+      "at                   CONJ",
+      "at  CONJ   [XXXAO]",
+      "but, but on the other hand; on the contrary; while, whereas; but yet; at least;",
+      "uis                  N      3 3 NOM S F",
+      "uis                  N      3 3 VOC S F",
+      "u.is                 N      3 3 GEN S F",
+      "u.is                 N      3 3 ACC P F                   Early",
+      "vis, vis  N (3rd) F   [XXXAX]",
+      "strength (sg. only), force, power, might, violence;",
+      "uis                  N      3 3 NOM S F",
+      "uis                  N      3 3 VOC S F",
+      "vis, viris  N (3rd) F   [XXXAX]",
+      "strength (bodily) (pl.), force, power, might, violence; resources; large body;",
+    ]);
+  });
+
+  it("promiset: the doubled consonant's own readings come before Two words (latin-words.com)", () => {
+    expect(rawLines("promiset")).toEqual([
+      "Word mod s -> ss",
+      "May be 2 words combined (promi+set) If not obvious, probably incorrect",
+      "Syncope s/x => +is",
+      "Syncopated perfect sometimes drops the 'is' after 's' or 'x'",
+      "promis.isset         V      3 1 PLUP ACTIVE  SUB 3 S",
+      "promitto, promittere, promisi, promissus  V (3rd)   [XXXAX]",
+      "promise;",
+      "Two words",
+      "prom.i               N      2 1 GEN S M",
+      "prom.i               N      2 1 LOC S M",
+      "prom.i               N      2 1 NOM P M",
+      "prom.i               N      2 1 VOC P M",
+      "promus, promi  N (2nd) M   [XXXDX]    lesser",
+      "butler; steward;",
+      "prom.i               V      3 1 PRES PASSIVE INF 0 X",
+      "promo, promere, prompsi, promptus  V (3rd)   [XXXBX]",
+      "promo, promere, promsi, promptus  V (3rd)   [XXXDX]    lesser",
+      "take/bring out/forth; bring into view; bring out/display on the stage;",
+      "set                  CONJ",
+      "set  CONJ   [XXXBX]",
+      "but, but also; yet; however, but in fact/truth; not to mention; yes but;",
+    ]);
   });
 });
 
@@ -1997,6 +2479,41 @@ describe("ada-compat: syncope readings", () => {
       "amov.ere             V      2 1 PERF ACTIVE  IND 3 P",
       "amoveo, amovere, amovi, amotus  V (2nd) TRANS   [XXXAO]",
       "move/take/put away, remove, steal; banish, cause to go away; withdraw, retire;",
+    ]);
+  });
+
+  it("disi: s => vis keeps divisi's readings, though the last is divisus N, under a blank explanation (latin-words.com)", () => {
+    // Ada keeps this rule's readings whatever the last is, and explains them
+    // only when it is a perfect (tricks.adb:131-144).
+    expect(rawLines("disi")).toEqual([
+      "Syncope   s => vis",
+      "",
+      "divis.i              V      3 1 PERF ACTIVE  IND 1 S",
+      "divido, dividere, divisi, divisus  V (3rd)   [XXXAX]",
+      "divis.i              VPAR   3 1 GEN S M PERF PASSIVE PPL",
+      "divis.i              VPAR   3 1 GEN S N PERF PASSIVE PPL",
+      "divis.i              VPAR   3 1 NOM P M PERF PASSIVE PPL",
+      "divis.i              VPAR   3 1 VOC P M PERF PASSIVE PPL",
+      "divide; separate, break up; share, distribute; distinguish;",
+    ]);
+  });
+
+  it("grassimus, lessimus: s => vis keeps a reading with no perfect at all (latin-words.com)", () => {
+    expect(rawLines("grassimus")).toEqual([
+      "Syncope   s => vis",
+      "",
+      "gravissi.mus         ADJ    3 2 NOM S M SUPER",
+      "gravis, grave, gravior -or -us, gravissimus -a -um  ADJ   [XXXAX]",
+      "heavy; painful; important; serious; pregnant; grave, oppressive, burdensome;",
+    ]);
+    // The syncope reads, so Two words (lessi + mus) doesn't run.
+    expect(rawLines("lessimus")).toEqual([
+      "Syncope   s => vis",
+      "",
+      "levissi.mus          ADJ    3 2 NOM S M SUPER",
+      "levis, leve, levior -or -us, levissimus -a -um  ADJ   [XXXBX]",
+      "light, thin, trivial, trifling, slight; gentle; fickle, capricious; nimble;",
+      "smooth; slippery, polished, plain; free from coarse hair/harsh sounds;",
     ]);
   });
 

@@ -52,6 +52,9 @@ export function listSweep(
 // Step 1: POS-specific filtering
 // ---------------------------------------------------------------------------
 
+/** The stem endings of the shortened imperative (G&L 130.5). */
+const SHORT_IMPERATIVE_STEMS: ReadonlySet<string> = new Set(["dic", "duc", "fac", "fer"]);
+
 /** Filter out grammatically invalid forms based on POS-specific rules. */
 export function filterByPOS(results: ParseResult[]): ParseResult[] {
   return results.filter((r) => {
@@ -71,16 +74,18 @@ export function filterByPOS(results: ParseResult[]): ParseResult[] {
         (tvm.tense === "FUT" && (r.ir.qual.verb.person === 2 || r.ir.qual.verb.person === 3));
       if (!validImp) return false;
 
-      // V 3,1 PRES ACTIVE IMP 2 S with blank ending is only for stems ending in -c
-      // (dic, duc, fac). Filter spurious matches like "illud" → "illudo".
+      // V 3 1 PRES ACTIVE IMP 2 S with no ending is the shortened imperative,
+      // kept only when the stem ends in dic, duc, fac or fer (list_sweep.adb:86-107):
+      // not illud (illudo) or disc (disco).
       if (
         r.ir.ending.size === 0 &&
         tvm.tense === "PRES" &&
         tvm.voice === "ACTIVE" &&
         r.ir.qual.verb.con.which === 3 &&
         r.ir.qual.verb.con.var === 1 &&
-        r.stem.length > 0 &&
-        r.stem[r.stem.length - 1] !== "c"
+        r.ir.qual.verb.person === 2 &&
+        r.ir.qual.verb.number === "S" &&
+        !SHORT_IMPERATIVE_STEMS.has(r.stem.slice(-3))
       ) {
         return false;
       }
@@ -231,6 +236,20 @@ export function rank(results: ParseResult[], order: EntryOrder = "dictionary"): 
     .sort((a, b) => compareKeys(a.key, b.key))
     .map(({ r }) => r);
   return order === "frequency" ? sorted.sort(byFrequency) : sorted;
+}
+
+/**
+ * The reading Ada's Word puts last among a word's dictionary readings: its
+ * Order_Stems (word_package.adb:610-686) sorts them by dictionary line, then
+ * ending size, then Quality_Record, and a bubble sort keeps ties in place.
+ */
+export function lastReading(results: readonly ParseResult[]): ParseResult | undefined {
+  const key = (r: ParseResult) => [r.entryIndex, r.ir.ending.size, ...qualityKey(r.ir.qual)];
+  let last: ParseResult | undefined;
+  for (const r of results) {
+    if (last === undefined || compareKeys(key(r), key(last)) >= 0) last = r;
+  }
+  return last;
 }
 
 /** The more common entry first, then by part of speech. */

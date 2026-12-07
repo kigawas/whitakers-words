@@ -54,10 +54,23 @@ export interface WordAnalysis {
   readonly word: string;
   readonly results: readonly ParseResult[];
   readonly uniqueResults: readonly UniqueEntry[];
+  /**
+   * Prefix, suffix, tackon and packon readings, then the adverbs Ada reads
+   * from adjectives (fixAdverb). Adverbs that share Ada's one caption carry
+   * it on the first only; the others' `mean` is "" (improse).
+   */
   readonly addonResults: readonly AddonResult[];
   readonly trickAnnotations: readonly string[];
   readonly trickResults: readonly ParseResult[];
+  /** The trick's word's syncope ("elissae": elisse as elisisse) */
+  readonly trickSyncope: SyncopeResult | null;
+  /**
+   * The slur's reading. Its syncope's explanation is the one Ada prints
+   * there, the word's own syncope's, which is "" when that reads nothing
+   * (serasti).
+   */
   readonly sluryResult: SluryResult | null;
+  /** The word's syncope. s => vis keeps a non-perfect, explained "" (grassimus). */
   readonly syncopeResult: SyncopeResult | null;
   readonly twoWordResult: TwoWordResult | null;
   readonly romanNumeralResult: RomanNumeralResult | null;
@@ -189,27 +202,42 @@ export class WordsEngine {
       reading.uniques.length > 0 ||
       reading.addons.length > 0 ||
       romanNumeralResult !== null;
-    const sluryResult = readParsed
-      ? null
-      : trySlury(lowerWord, this.#inflIndex, this.#dictIndex, sweep);
+    const slur = readParsed ? null : trySlury(lowerWord, this.#inflIndex, this.#dictIndex, sweep);
     const isSum = ({ ir: { qual } }: ParseResult) =>
       qual.pofs === "V" && qual.verb.con.which === 5 && qual.verb.con.var === 1;
-    const syncopeResult = [...reading.results, ...(sluryResult?.results ?? [])].some(isSum)
+    const sumReads = [...reading.results, ...(slur?.results ?? [])].some(isSum);
+    const syncopeResult = sumReads
       ? null
       : trySyncope(lowerWord, this.#inflIndex, this.#dictIndex, sweep);
+    // Syncope resets the one explanation (Xp.Yyy_Meaning, tricks.adb:78), and
+    // Pass runs the word's own after the slur's (parse.adb:658-672), so a
+    // slur's syncope shows the word's own explanation, blank when that reads
+    // nothing (serasti).
+    const sluryResult =
+      slur?.syncope && !sumReads
+        ? { ...slur, syncope: { ...slur.syncope, explanation: syncopeResult?.explanation ?? "" } }
+        : slur;
 
     // 5. The enclitics, as Ada's Enclitic tries them after Word: a word that
     // already parses still gets -que, but not -ne, -ve or -est. "atque" is
     // also at + -que, "quibusque" both "each" (packon) and "and" (tackon).
     // Ada tries tackons BEFORE tricks, and a slur's reading stops both, as
-    // well as the prefixes and suffixes ("inpure" is not in + pure).
+    // well as the prefixes and suffixes ("inpure" is not in + pure). So does
+    // the word's syncope, which Pass reads before them (parse.adb:672-684):
+    // "noris" is noveris, not nor- + -is. And so does a Roman numeral, which
+    // Pass reads first (parse.adb:655): "vii" is 7, not bii by v/b.
+    // Ada counts readings before List_Sweep drops any (Pa_Last = 0): "respic"
+    // reads respicio's imperative, which the sweep drops, so it is not
+    // re- + spic, and "sequae"'s trick reads seque, so it isn't Two words.
     const addonResults: AddonResult[] = [...reading.addons];
-    const noResults = () =>
-      results.length === 0 &&
+    const noResults = (trickRead = trickAnnotations.length > 0) =>
+      !trickRead &&
+      reading.results.length === 0 &&
       uniqueResults.length === 0 &&
-      trickResults.length === 0 &&
       addonResults.length === 0 &&
-      sluryResult === null;
+      sluryResult === null &&
+      syncopeResult === null &&
+      romanNumeralResult === null;
 
     const parsed = readParsed || sluryResult !== null;
     addonResults.push(
@@ -222,33 +250,46 @@ export class WordsEngine {
       ),
     );
 
-    // 6. If no results, try tricks (spelling variations)
     let trickAnnotations: string[] = [];
     let trickResults: ParseResult[] = [];
-    if (noResults()) {
-      const trickWords = applyTricks(lowerWord);
-      for (const tw of trickWords) {
-        const trickParses = analyzeWord(tw.word, this.#inflIndex, this.#dictIndex);
-        if (trickParses.length > 0) {
-          trickAnnotations = trickAnnotation(tw.trick);
-          trickResults = listSweep(trickParses, sweep);
-          break; // take first successful trick
-        }
-      }
-    }
+    let trickSyncope: SyncopeResult | null = null;
+    // Ada's Try_Tricks returns after any trick that reads but a doubled
+    // consonant, which returns only from Double_Consonants, so Two words
+    // still runs after it (tricks.adb:757-768): promiset, atuis.
+    let trickStopsTwoWords = false;
 
-    // 7. Try prefixes — Ada tries prefix stripping before suffixes.
+    // 6. Try prefixes — Ada tries prefix stripping before suffixes.
     if (noResults()) {
       addonResults.push(
         ...tryPrefixes(lowerWord, this.#allPrefixes, this.#inflIndex, this.#dictIndex, sweep),
       );
     }
 
-    // 8. Try suffixes.
+    // 7. Try suffixes.
     if (noResults()) {
       addonResults.push(
         ...trySuffixes(lowerWord, this.#suffixTrie, this.#inflIndex, this.#dictIndex, sweep),
       );
+    }
+
+    // 8. If no results, try tricks (spelling variations). Ada tries them
+    // after Pass, whose fixes read the prefixes and suffixes (parse.adb:684,
+    // 896): "lethalis" is lethum + -al, not letalis by h/. Ada's Tword
+    // (tricks.adb:268) reads each changed word and then its syncope, and the
+    // first trick that reads either way wins.
+    if (noResults()) {
+      const trickWords = applyTricks(lowerWord);
+      for (const tw of trickWords) {
+        const trickParses = analyzeWord(tw.word, this.#inflIndex, this.#dictIndex);
+        const syncope = trySyncope(tw.word, this.#inflIndex, this.#dictIndex, sweep);
+        if (trickParses.length > 0 || syncope) {
+          trickAnnotations = trickAnnotation(tw.trick);
+          trickResults = listSweep(trickParses, sweep);
+          trickSyncope = syncope;
+          trickStopsTwoWords = tw.trick.op !== "double_consonant";
+          break; // take first successful trick
+        }
+      }
     }
 
     // Sort addon results so more common words appear first.
@@ -264,7 +305,7 @@ export class WordsEngine {
 
     // 9. Two-word splitting — last resort fallback.
     let twoWordResult: TwoWordResult | null = null;
-    if (noResults() && !syncopeResult) {
+    if (noResults(trickStopsTwoWords)) {
       twoWordResult = tryTwoWords(lowerWord, (w) => this.#readWord(w), sweep);
     }
 
@@ -276,7 +317,15 @@ export class WordsEngine {
 
     // 11. Adjectives read as adverbs (Ada's Fix_Adverb), after all else.
     addonResults.push(
-      ...fixAdverb({ results, trickResults, addonResults, twoWordResult, sluryResult }),
+      ...fixAdverb({
+        results,
+        trickResults,
+        addonResults,
+        twoWordResult,
+        sluryResult,
+        syncopeResult,
+        trickSyncope,
+      }),
     );
 
     return {
@@ -286,6 +335,7 @@ export class WordsEngine {
       addonResults,
       trickAnnotations,
       trickResults,
+      trickSyncope,
       sluryResult,
       syncopeResult,
       twoWordResult,

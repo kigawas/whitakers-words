@@ -12,6 +12,7 @@
 import type { SuffixItem } from "../types/addons.js";
 import type { AddonResult } from "./addons-engine.js";
 import type { SluryResult } from "./slury.js";
+import type { SyncopeResult } from "./syncope.js";
 import type { TwoWordResult } from "./two-words.js";
 import type { ParseResult } from "./word-analysis.js";
 
@@ -38,6 +39,8 @@ export interface WordReadings {
   readonly addonResults: readonly AddonResult[];
   readonly twoWordResult: TwoWordResult | null;
   readonly sluryResult: SluryResult | null;
+  readonly syncopeResult: SyncopeResult | null;
+  readonly trickSyncope: SyncopeResult | null;
 }
 
 /** An addon's base readings, with those of the addons under it. */
@@ -49,14 +52,17 @@ function addonReadings(ar: AddonResult): ParseResult[] {
 /**
  * The adverb readings Ada adds to a word. Ada converts every reading in its
  * parse array, so a spelling trick's reading counts (perphide), and so do a
- * slur's (adcomode), a tackon's base (perfideque) and both halves of a
- * two-word split (magnebone).
+ * slur's (adcomode), a syncope's (grassime), a tackon's base (perfideque)
+ * and both halves of a two-word split (magnebone).
  */
 export function fixAdverb(word: WordReadings): AddonResult[] {
   const readings = [
     ...word.results,
     ...(word.sluryResult?.results ?? []),
+    ...(word.sluryResult?.syncope?.results ?? []),
+    ...(word.syncopeResult?.results ?? []),
     ...word.trickResults,
+    ...(word.trickSyncope?.results ?? []),
     ...word.addonResults.flatMap(addonReadings),
     ...(word.twoWordResult?.leftResults ?? []),
     ...(word.twoWordResult?.rightResults ?? []),
@@ -97,5 +103,16 @@ export function fixAdverb(word: WordReadings): AddonResult[] {
       ],
     });
   }
-  return out;
+  // Ada walks the parse array from the end, so the last reading's adverb
+  // comes first (magnebone: bon.e, then magn.e). Its caption is one shared
+  // meaning (Xp.Ppp_Meaning), printed at the first "e" line only. When the
+  // adverbs are of one degree, that is their caption (improse). When they
+  // mix, it is the degree of the first ADJ of the earliest run in Ada's parse
+  // array, which the port doesn't keep (plurime: POS, imerobe: SUPER), so
+  // each keeps its own.
+  out.reverse();
+  if (new Set(out.map((ar) => ar.addon.mean)).size > 1) return out;
+  return out.map((ar, i) =>
+    i > 0 && ar.type === "suffix" ? { ...ar, addon: { ...ar.addon, mean: "" } } : ar,
+  );
 }
