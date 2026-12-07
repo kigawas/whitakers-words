@@ -14,6 +14,8 @@ import {
   tryPrefixes,
   trySuffixes,
   tryTackons,
+  tryTickons,
+  type WordAddon,
   type WordReading,
 } from "./addons-engine.js";
 import { type CompoundResult, tryCompound } from "./compounds.js";
@@ -96,6 +98,7 @@ export class WordsEngine {
   readonly #wordTackons: AddonsData["tackons"];
   readonly #allPackons: AddonsData["packons"];
   readonly #allPrefixes: AddonsData["prefixes"];
+  readonly #tickons: AddonsData["tickons"];
   readonly #suffixTrie: SuffixTrieNode;
 
   /**
@@ -136,7 +139,8 @@ export class WordsEngine {
     this.#que = addons.tackons.filter((t) => t.word === "que");
     this.#wordTackons = addons.tackons.filter((t) => !isEnclitic(t));
     this.#allPackons = addons.packons;
-    this.#allPrefixes = [...addons.prefixes, ...addons.tickons];
+    this.#allPrefixes = addons.prefixes;
+    this.#tickons = addons.tickons;
     this.#suffixTrie = buildSuffixTrie(addons.suffixes);
   }
 
@@ -176,9 +180,10 @@ export class WordsEngine {
   parseWord(word: string, nextWord = ""): WordAnalysis {
     const lowerWord = word.toLowerCase();
 
-    // 1. The word as Ada's Word reads it: uniques, dictionary readings, packons
-    // ("quidam" = qui + dam), and only if none of those parse, the tackons
-    // other than the enclitics ("huiusmodi" = huius + modi).
+    // 1. The word as Ada's Word reads it: uniques, dictionary readings, its
+    // tickon ("siquis" = si + quis) or packons ("quidam" = qui + dam), and
+    // only if none of those parse, the tackons other than the enclitics
+    // ("huiusmodi" = huius + modi).
     const reading = this.#readWord(lowerWord);
     const uniqueResults = reading.uniques;
 
@@ -420,26 +425,31 @@ export class WordsEngine {
   /**
    * A word as Ada's Word reads it (words_engine-word_package.adb), for the
    * whole word and for every tackon's base: uniques, dictionary readings and
-   * packons, then only if none of those parse, Try_Tackons with the tackons
-   * other than the enclitics, each base read the same way. A base is always
-   * shorter than its word, so the recursion ends.
+   * its tickon or packons (Qu, which reads a tickon first), then only if none
+   * of those parse, Try_Tackons with the tackons other than the enclitics,
+   * each base read the same way. A base is always shorter than its word, so
+   * the recursion ends.
    *
    * With `onlyFixes`, as Ada's Enclitic reads the whole word again
    * (Do_Only_Fixes): the dictionary search is skipped, so no dictionary
-   * readings, and the tackons are tried when no unique or packon reads it.
+   * readings, and the tackons are tried when no unique, tickon or packon
+   * reads it.
    */
   #readWord(word: string, onlyFixes = false): WordReading {
     const uniques = this.#lookupUniques(word);
     const dictionary = analyzeWord(word, this.#inflIndex, this.#dictIndex);
     const sweep = this.#sweepOptions();
-    const addons = quPackons(
+    const tickon = tryTickons(
       word,
-      dictionary,
+      this.#tickons,
       this.#allPackons,
       this.#inflIndex,
       this.#dictIndex,
       sweep,
     );
+    const addons: WordAddon[] = tickon
+      ? [tickon]
+      : quPackons(word, dictionary, this.#allPackons, this.#inflIndex, this.#dictIndex, sweep);
     const results = onlyFixes ? [] : dictionary;
     if (uniques.length === 0 && results.length === 0 && addons.length === 0) {
       addons.push(

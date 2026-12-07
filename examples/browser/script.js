@@ -330,8 +330,9 @@ function renderAddon(ar) {
   ];
   if (ar.type === "tackon") {
     for (const u of ar.baseUniques ?? []) parts.push(renderUnique(u));
-    for (const inner of ar.baseAddons ?? []) parts.push(renderAddon(inner));
   }
+  // A tackon's base, or a tickon's (si + qui + -dam), may read as addons
+  for (const inner of ar.baseAddons ?? []) parts.push(renderAddon(inner));
   for (const group of groupAndMerge(ar.baseResults)) {
     parts.push(renderEntryGroup(group, "addon"));
   }

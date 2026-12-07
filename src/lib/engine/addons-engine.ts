@@ -25,10 +25,10 @@ export interface TackonResult {
   /** Unique readings of the base: "cetteque" = cette + -que. */
   readonly baseUniques?: readonly UniqueEntry[];
   /**
-   * Packon and tackon readings of the base: "quocumque" = quo + cum + -que,
-   * "huiusmodique" = huius + modi + -que.
+   * Tickon, packon and tackon readings of the base: "quocumque" = quo + cum +
+   * -que, "huiusmodique" = huius + modi + -que.
    */
-  readonly baseAddons?: readonly TackonResult[];
+  readonly baseAddons?: readonly WordAddon[];
   /**
    * Under an enclitic, the whole word's uniques and packons, which Ada's
    * Enclitic reads again after the base: "quocumque" prints its cumque packon
@@ -40,18 +40,29 @@ export interface TackonResult {
 /** A word read with only fixes: its uniques and packons, or its tackon readings. */
 export type Rereading = Pick<WordReading, "uniques" | "addons">;
 
-export type AddonResult =
-  | TackonResult
-  | {
-      readonly type: "prefix";
-      readonly addon: PrefixItem;
-      readonly baseResults: readonly ParseResult[];
-    }
-  | {
-      readonly type: "suffix";
-      readonly addon: SuffixItem;
-      readonly baseResults: readonly ParseResult[];
-    };
+/** A prefix reading: the prefix, then the readings of the word without it. */
+export interface PrefixResult {
+  readonly type: "prefix";
+  readonly addon: PrefixItem;
+  readonly baseResults: readonly ParseResult[];
+  /** A tickon's packon readings: "siquidam" = si + qui + -dam. */
+  readonly baseAddons?: readonly TackonResult[];
+}
+
+/** A suffix reading: the suffix, then the readings of the stem without it. */
+export interface SuffixResult {
+  readonly type: "suffix";
+  readonly addon: SuffixItem;
+  readonly baseResults: readonly ParseResult[];
+}
+
+export type AddonResult = TackonResult | PrefixResult | SuffixResult;
+
+/**
+ * An addon that Ada's Word reads as part of the word: a tickon (a PREFIX of
+ * root PACK, before a qu- pronoun), a packon or a tackon.
+ */
+export type WordAddon = TackonResult | PrefixResult;
 
 /**
  * The word without the tackon at its end, or undefined if it does not end in
@@ -132,13 +143,14 @@ export function tryPackons(
 
 /**
  * A word as Ada's Word reads it (words_engine-word_package.adb), which is how
- * a tackon's base is read too: its dictionary readings, uniques and packons,
- * or when none of those parse, its tackon readings. Results are unswept.
+ * a tackon's base is read too: its dictionary readings, uniques and its
+ * tickon or packons, or when none of those parse, its tackon readings.
+ * Results are unswept.
  */
 export interface WordReading {
   readonly results: readonly ParseResult[];
   readonly uniques: readonly UniqueEntry[];
-  readonly addons: readonly TackonResult[];
+  readonly addons: readonly WordAddon[];
 }
 
 /**
@@ -175,7 +187,7 @@ function sweep(reading: WordReading): WordReading {
   for (const addon of reading.addons) {
     const inner = sweep({
       results: addon.baseResults,
-      uniques: addon.baseUniques ?? [],
+      uniques: addon.type === "tackon" ? (addon.baseUniques ?? []) : [],
       addons: addon.baseAddons ?? [],
     });
     results.push(...inner.results);
@@ -247,8 +259,8 @@ export function tryTackons(
  *
  * Like Ada's Apply_Prefix (word_package.adb:1199), it accepts only the first
  * prefix, in ADDONS order, that reads the word: ambibat is amb + ibat, not
- * also am + bibat. The PACK prefixes (Ada's tickons, which it tries in
- * another pass, only before a qu- or cu- word) are still tried after it.
+ * also am + bibat. The PACK prefixes are Ada's tickons, which Word reads
+ * (tryTickons), not these.
  */
 export function tryPrefixes(
   word: string,
@@ -259,15 +271,12 @@ export function tryPrefixes(
 ): AddonResult[] {
   const results: AddonResult[] = [];
   for (const prefix of prefixes) {
-    if (results.length > 0 && prefix.entr.root !== "PACK") continue;
+    if (results.length > 0) break;
     const fix = prefix.fix;
     if (word.length <= fix.length) continue;
 
     if (matchesPrefix(word, fix)) {
       const rest = word.slice(fix.length);
-      // Ada reads a PACK prefix (a tickon) only before a qu- or cu- word of
-      // three letters or more (word_package.adb:1789-1791): not si + vae.
-      if (prefix.entr.root === "PACK" && !(rest.length >= 3 && /^(qu|cu)/.test(rest))) continue;
       // Check connect character
       if (prefix.connect && prefix.connect !== " " && prefix.connect.length > 0) {
         if (rest.length > 0 && rest.charAt(0) === prefix.connect.toLowerCase()) {
@@ -300,6 +309,41 @@ export function tryPrefixes(
 }
 
 /**
+ * A word's tickon reading, as Ada's Qu pass reads it, in Word, after the
+ * uniques and before the dictionary (word_package.adb:1755-1840). A tickon is
+ * a PREFIX of root PACK: ec, ne, nescio, neu, seu, si. It counts only before a
+ * qu- or cu- word of three letters or more, and the rest is read only as a
+ * qu- pronoun (Process_Qu_Pronouns, which searches Qu_Pron_Only) or, failing
+ * that, as a packon: siquis is si + quis, but not si + queo's quis, and
+ * siquidam si + qui + -dam. The first tickon that reads is the word's.
+ */
+export function tryTickons(
+  word: string,
+  tickons: readonly PrefixItem[],
+  packons: readonly TackonItem[],
+  inflIndex: InflectionIndex,
+  dictIndex: DictionaryIndex,
+  options: SweepOptions = {},
+): PrefixResult | undefined {
+  const isQuPronoun = (r: ParseResult) =>
+    r.de.part.pofs === "PRON" && r.de.part.pron.decl.which === 1;
+  for (const tickon of tickons) {
+    if (word.length <= tickon.fix.length || !matchesPrefix(word, tickon.fix)) continue;
+    const rest = word.slice(tickon.fix.length);
+    if (rest.length < 3 || !/^(qu|cu)/.test(rest)) continue;
+    const pronouns = analyzeWord(rest, inflIndex, dictIndex).filter(isQuPronoun);
+    if (pronouns.length > 0) {
+      return { type: "prefix", addon: tickon, baseResults: listSweep(pronouns, options) };
+    }
+    const baseAddons = tryPackons(rest, packons, inflIndex, dictIndex, options);
+    if (baseAddons.length > 0) {
+      return { type: "prefix", addon: tickon, baseResults: [], baseAddons };
+    }
+  }
+  return undefined;
+}
+
+/**
  * Whether the word starts with the prefix as Ada matches it. Word compares
  * the first letter as written (word_package.adb:1165), against the
  * lowercased word, so the numeral prefixes II, V and X never match.
@@ -322,16 +366,14 @@ function matchesPrefix(word: string, fix: string): boolean {
  * Whether a prefix can attach to a reading, as in Ada's Reduce_Stem_List
  * (word_package.adb:844-863): never to an abbreviation, INTERJ or CONJ, and
  * only to an entry of the prefix's root, unless the root is X. So e (V) takes
- * no noun (echus is not e + chus), and per (ADJ) no verb. A PACK prefix (si,
- * ec, nescio) is one of Ada's tickons, which it applies to qu- pronouns in
- * another pass, so it keeps every reading. Ada takes the prefix off a stem,
- * and only off one longer than it (Subtract_Prefix, addons_package.adb:276),
- * so a reading with no stem left is never a prefix's: aerat is not a- + .erat.
+ * no noun (echus is not e + chus), and per (ADJ) no verb. Ada takes the
+ * prefix off a stem, and only off one longer than it (Subtract_Prefix,
+ * addons_package.adb:276), so a reading with no stem left is never a
+ * prefix's: aerat is not a- + .erat.
  */
 function prefixTakes(prefix: PrefixItem, r: ParseResult): boolean {
   if (r.stem === "") return false;
   const { root } = prefix.entr;
-  if (root === "PACK") return true;
   const part = r.de.part;
   if (part.pofs === "INTERJ" || part.pofs === "CONJ") return false;
   if (part.pofs === "N" && part.n.decl.which === 9 && part.n.decl.var === 8) return false;

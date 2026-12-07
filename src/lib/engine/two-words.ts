@@ -8,7 +8,7 @@
 // ---------------------------------------------------------------------------
 
 import type { UniqueEntry } from "../parsers/uniques.js";
-import type { TackonResult, WordReading } from "./addons-engine.js";
+import type { WordAddon, WordReading } from "./addons-engine.js";
 import { listSweep, type SweepOptions } from "./list-sweep.js";
 import type { ParseResult } from "./word-analysis.js";
 
@@ -29,10 +29,10 @@ export interface TwoWordResult {
   readonly leftUniques: readonly UniqueEntry[];
   /** Unique readings of the right word */
   readonly rightUniques: readonly UniqueEntry[];
-  /** Packon and tackon readings of the left word: "idemmet" = i + dem, met */
-  readonly leftAddons: readonly TackonResult[];
-  /** Packon and tackon readings of the right word */
-  readonly rightAddons: readonly TackonResult[];
+  /** Tickon, packon and tackon readings of the left word: "idemmet" = i + dem, met */
+  readonly leftAddons: readonly WordAddon[];
+  /** Tickon, packon and tackon readings of the right word */
+  readonly rightAddons: readonly WordAddon[];
 }
 
 const parses = (r: WordReading) =>
@@ -61,18 +61,19 @@ const COMMON_PREFIXES = new Set([
  * Whether the reading ends in a tackon or packon with one reading under it.
  * Ada rejects such a right half, as the next-to-last entry of its parse array
  * is then the tackon: "regishuiusmodi" (huius + modi) is not split, but
- * "registecum" (te ABL and ACC + cum) is.
+ * "registecum" (te ABL and ACC + cum) is. A tickon's line is a PREFIX, so only
+ * a packon under it can be that entry.
  */
 function endsInLoneTackonReading(r: WordReading): boolean {
   const last = r.addons.at(-1);
   if (last === undefined) return false;
   const base = {
     results: last.baseResults,
-    uniques: last.baseUniques ?? [],
+    uniques: last.type === "tackon" ? (last.baseUniques ?? []) : [],
     addons: last.baseAddons ?? [],
   };
   if (base.addons.length > 0) return endsInLoneTackonReading(base);
-  return base.results.length + base.uniques.length === 1;
+  return last.type === "tackon" && base.results.length + base.uniques.length === 1;
 }
 
 /**

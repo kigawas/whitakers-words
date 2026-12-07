@@ -1,4 +1,4 @@
-import type { AddonResult, TackonResult } from "../engine/addons-engine.js";
+import type { AddonResult, WordAddon } from "../engine/addons-engine.js";
 import type { CompoundResult } from "../engine/compounds.js";
 import type { RomanNumeralResult } from "../engine/engine.js";
 import { type EntryOrder, rank } from "../engine/list-sweep.js";
@@ -56,14 +56,15 @@ export function formatWordAnalysis(analysis: WordAnalysisOutput): string {
   const lines: string[] = [];
   const order = analysis.entryOrder ?? "dictionary";
 
-  // The word as Ada's Word reads it: uniques, packons, then the dictionary
-  // readings, grouped by entry, merging | continuations and variant entries.
+  // The word as Ada's Word reads it: uniques, its tickon or packons, then the
+  // dictionary readings, grouped by entry, merging | continuations and
+  // variant entries.
   const compound = analysis.compoundResults?.[0];
   const addons = analysis.addonResults ?? [];
   const reading = {
     uniques: analysis.uniqueResults,
     results: analysis.results,
-    addons: addons.filter(isPackon),
+    addons: addons.filter(isQuAddon),
   };
   pushReading(lines, reading, order, NO_SET, compound);
 
@@ -135,7 +136,7 @@ export function formatWordAnalysis(analysis: WordAnalysisOutput): string {
   }
 
   // Addon results
-  for (const ar of addons.filter((a) => !isPackon(a))) pushAddon(lines, ar, order);
+  for (const ar of addons.filter((a) => !isQuAddon(a))) pushAddon(lines, ar, order);
 
   return lines.join("\n");
 }
@@ -146,20 +147,25 @@ interface SweepSet {
   readonly results: readonly ParseResult[];
 }
 
-/** A word as Ada's Word reads it: uniques, packons or tackons, dictionary readings. */
+/** A word as Ada's Word reads it: uniques, a tickon, packons or tackons, dictionary readings. */
 interface Reading extends SweepSet {
-  readonly addons: readonly TackonResult[];
+  readonly addons: readonly WordAddon[];
 }
 
 const NO_SET: SweepSet = { uniques: [], results: [] };
 
-/** A packon, which Ada's Word reads before a qu- word's dictionary readings. */
-const isPackon = (ar: AddonResult): ar is TackonResult =>
-  ar.type === "tackon" && ar.addon.base.pofs === "PACK";
+/**
+ * A tickon or packon, which Ada's Word reads in its Qu pass, before the
+ * word's dictionary readings.
+ */
+const isQuAddon = (ar: AddonResult): ar is WordAddon =>
+  ar.type === "tackon"
+    ? ar.addon.base.pofs === "PACK"
+    : ar.type === "prefix" && ar.addon.entr.root === "PACK";
 
 /**
  * A reading in Ada's order. Ada's Word reads a word's uniques, then its
- * packons (Qu, word_package.adb:1755) or tackons, then its dictionary
+ * tickon or packons (Qu, word_package.adb:1755) or tackons, then its dictionary
  * readings, and List_Sweep's Sweeping (list_sweep.adb:529-581) sorts the
  * readings between two fix lines as one set. So the dictionary readings sort
  * with the last addon's base (quamquam: the quam packon, then qu.am and
@@ -249,10 +255,11 @@ function pushAddon(
   // Every ADDONS.LAT addon has a meaning; an adverb's "e" line after the
   // first has none, as Ada prints Fix_Adverb's caption once (fix-adverb.ts)
   if (ar.addon.mean !== "") lines.push(truncateMeaning(ar.addon.mean));
-  const base =
-    ar.type === "tackon"
-      ? { uniques: ar.baseUniques ?? [], results: ar.baseResults, addons: ar.baseAddons ?? [] }
-      : { uniques: [], results: ar.baseResults, addons: [] };
+  const base = {
+    uniques: ar.type === "tackon" ? (ar.baseUniques ?? []) : [],
+    results: ar.baseResults,
+    addons: ar.type === "suffix" ? [] : (ar.baseAddons ?? []),
+  };
   const reread = ar.type === "tackon" ? ar.reread : undefined;
   if (!reread) {
     pushReading(lines, base, order, next, compound);

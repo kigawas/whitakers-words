@@ -45,7 +45,7 @@ export interface WordReadings {
 
 /** An addon's base readings, with those of the addons under it. */
 function addonReadings(ar: AddonResult): ParseResult[] {
-  if (ar.type !== "tackon") return [...ar.baseResults];
+  if (ar.type === "suffix") return [...ar.baseResults];
   return [...ar.baseResults, ...(ar.baseAddons ?? []).flatMap(addonReadings)];
 }
 

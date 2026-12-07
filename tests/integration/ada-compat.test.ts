@@ -2845,3 +2845,134 @@ describe("ada-compat: an enclitic's word read again", () => {
     ]);
   });
 });
+
+describe("ada-compat: tickons, as Ada's Qu pass reads them", () => {
+  const CUM = [
+    "cum                  ADV    POS",
+    "cum  ADV   [XXXAO]",
+    "when, at the time/on each occasion/in the situation that; after; since/although",
+    "as soon; while, as (well as); whereas, in that, seeing that; on/during which;",
+    "cum                  PREP   ABL",
+    "cum  PREP  ABL   [XXXAO]",
+    "with, together/jointly/along/simultaneous with, amid; supporting; attached;",
+    "under command/at the head of; having/containing/including; using/by means of;",
+  ];
+  const SEU = [
+    "seu  CONJ   [XXXAX]",
+    "or if; or; [sive ... sive => whether ... or, either ... or];",
+  ];
+
+  it("ecquando: no qu- pronoun after ec, so Two words (latin-words.com)", () => {
+    expect(outputLines("ecquando")).toEqual([
+      "Two words",
+      "May be 2 words combined (ec+quando) If not obvious, probably incorrect",
+      "ec                   PRON   3 1 NOM S F",
+      "ec  X   [EXXEW]    Later  uncommon",
+      "this; person/thing present/just mentioned/in this place; ((h)(a)ec); +DEMONS;",
+      "ec                   PRON   3 1 NOM P N",
+      "ec                   PRON   3 1 ACC P N",
+      "these (pl.); persons/things/conditions present/here/just mentioned; +DEMONS;",
+      "quando               ADV    POS",
+      "quando  ADV   [XXXAX]",
+      "when (interog), at what time; at any time (indef adv);",
+      "quando               CONJ",
+      "quando  CONJ   [XXXDX]    lesser",
+      "when, since, because; [si quando => if ever];",
+    ]);
+  });
+
+  it("seucum, sevcum: nor after seu, which reads u = v (latin-words.com)", () => {
+    expect(outputLines("seucum")).toEqual([
+      "Two words",
+      "May be 2 words combined (seu+cum) If not obvious, probably incorrect",
+      ...CUM,
+      "seu                  CONJ",
+      ...SEU,
+    ]);
+    expect(outputLines("sevcum")).toEqual([
+      "Two words",
+      "May be 2 words combined (sev+cum) If not obvious, probably incorrect",
+      ...CUM,
+      "sev                  CONJ",
+      ...SEU,
+    ]);
+  });
+
+  it("siquidam, nequidam: a packon after the tickon (latin-words.com)", () => {
+    // Ada also prints qu.i PRON 1 0 DAT S X, a cu- ending on the qu stem,
+    // which tryPackons leaves out as it keeps the stem key, as for quidam
+    const quidam = [
+      "dam                  TACKON",
+      "PACKON w/qui => certain; a certain (one); a certain thing;",
+      "qu.i                 PRON   1 0 NOM P M",
+      "qu  PACK   [XXXBX]",
+      "qu.i                 PRON   1 0 NOM S M",
+      "(w/-dam) certain; as INDEF a certain thing; somebody, one, something;",
+    ];
+    expect(outputLines("siquidam")).toEqual([
+      "si                   PREFIX",
+      "if, when, in so much, even if (assumed fact/wish/unfinished, w/qui);",
+      ...quidam,
+    ]);
+    expect(outputLines("nequidam")).toEqual([
+      "ne                   PREFIX",
+      "not (introducing negative clause, w/qui); verily, truely  (affirmative particle",
+      ...quidam,
+    ]);
+  });
+
+  it("siquis, nescioquo: only qu- pronouns after the tickon, not queo or quo ADV (latin-words.com)", () => {
+    // Ada prints the pronoun's meanings without the port's headwords (#41)
+    const siquis = outputLines("siquis");
+    expect(siquis.slice(0, 4)).toEqual([
+      "si                   PREFIX",
+      "if, when, in so much, even if (assumed fact/wish/unfinished, w/qui);",
+      "qu.is                PRON   1 0 DAT P X",
+      "qu.is                PRON   1 0 ABL P X",
+    ]);
+    expect(siquis).not.toContain("qui.s                V      6 1 PRES ACTIVE  IND 2 S");
+    const nescioquo = outputLines("nescioquo");
+    expect(nescioquo.slice(0, 4)).toEqual([
+      "nescio               PREFIX",
+      "(w/qui/quis) nescioquis=> some (unknown/unspecified), one/someone or other;",
+      "qu.o                 PRON   1 0 ABL S M",
+      "qu.o                 PRON   1 0 ABL S N",
+    ]);
+    expect(nescioquo).not.toContain("quo                  ADV    POS");
+  });
+
+  it("ecquid, necui: the tickon reads beside the dictionary, its pronouns ranked with it (latin-words.com)", () => {
+    expect(outputLines("ecquid").slice(0, 7)).toEqual([
+      "ec                   PREFIX",
+      "is there any...that? does any? (w/qui, sometimes w/nam) (passionate interrogati",
+      "ecquid               ADV    POS",
+      "ecquid  ADV   [XXXDX]    lesser",
+      "at all? (interog.);",
+      "qu.id                PRON   1 0 NOM S N",
+      "qu.id                PRON   1 0 ACC S N",
+    ]);
+    expect(outputLines("necui").slice(0, 6)).toEqual([
+      "ne                   PREFIX",
+      "not (introducing negative clause, w/qui); verily, truely  (affirmative particle",
+      "necu.i               V      1 1 PERF ACTIVE  IND 1 S",
+      "neco, necare, necui, nectus  V (1st) TRANS   [BXXFO]    Early  veryrare",
+      "kill/murder; put to death; suppress, destroy; kill (plant); quench/drown (fire)",
+      "cu.i                 PRON   1 0 DAT S X",
+    ]);
+  });
+
+  it("nequo, nequod: the tickon stops the prefixes, so not ne- (ADV) too (latin-words.com)", () => {
+    const tickon = [
+      "ne                   PREFIX",
+      "not (introducing negative clause, w/qui); verily, truely  (affirmative particle",
+    ];
+    for (const [word, form] of [
+      ["nequo", "qu.o                 PRON   1 0 ABL S M"],
+      ["nequod", "qu.od                PRON   1 0 NOM S N"],
+    ] as const) {
+      const lines = outputLines(word);
+      expect(lines.slice(0, 3)).toEqual([...tickon, form]);
+      expect(lines).not.toContain("not;");
+    }
+  });
+});
