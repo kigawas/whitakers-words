@@ -2133,6 +2133,21 @@ describe("ada-compat: adjectives converted to adverbs", () => {
       "faithless, treacherous, false, deceitful;",
     ]);
   });
+
+  it("grassime: so does a syncope's (latin-words.com)", () => {
+    expect(rawLines("grassime")).toEqual([
+      "Syncope   s => vis",
+      "",
+      "gravissi.me          ADJ    3 2 VOC S M SUPER",
+      "gravis, grave, gravior -or -us, gravissimus -a -um  ADJ   [XXXAX]",
+      "heavy; painful; important; serious; pregnant; grave, oppressive, burdensome;",
+      "e                    SUFFIX",
+      "-estly; -estily; most -ly, very -ly  Converting ADJ to ADV",
+      "gravissi.me          ADV    SUPER",
+      "gravis, grave, gravior -or -us, gravissimus -a -um  ADJ   [XXXAX]",
+      "heavy; painful; important; serious; pregnant; grave, oppressive, burdensome;",
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------

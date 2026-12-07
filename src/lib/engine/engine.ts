@@ -306,7 +306,15 @@ export class WordsEngine {
 
     // 11. Adjectives read as adverbs (Ada's Fix_Adverb), after all else.
     addonResults.push(
-      ...fixAdverb({ results, trickResults, addonResults, twoWordResult, sluryResult }),
+      ...fixAdverb({
+        results,
+        trickResults,
+        addonResults,
+        twoWordResult,
+        sluryResult,
+        syncopeResult,
+        trickSyncope,
+      }),
     );
 
     return {
