@@ -2156,6 +2156,33 @@ describe("ada-compat: adjectives converted to adverbs", () => {
     ]);
   });
 
+  it("grasime: so does the syncope a spelling trick reads (latin-words.com)", () => {
+    expect(rawLines("grasime")).toEqual([
+      "Word mod s -> ss",
+      "A doubled consonant may be rendered by just the single  MEDIEVAL",
+      "Syncope   s => vis",
+      "",
+      "gravissi.me          ADJ    3 2 VOC S M SUPER",
+      "gravis, grave, gravior -or -us, gravissimus -a -um  ADJ   [XXXAX]",
+      "heavy; painful; important; serious; pregnant; grave, oppressive, burdensome;",
+      "e                    SUFFIX",
+      "-estly; -estily; most -ly, very -ly  Converting ADJ to ADV",
+      "gravissi.me          ADV    SUPER",
+      "gravis, grave, gravior -or -us, gravissimus -a -um  ADJ   [XXXAX]",
+      "heavy; painful; important; serious; pregnant; grave, oppressive, burdensome;",
+    ]);
+  });
+
+  it("imerobe, plurime: adverbs of two degrees keep Ada's caption (latin-words.com)", () => {
+    // Ada's one caption is the degree of the first ADJ of the earliest run,
+    // which the port doesn't keep, so each adverb keeps its own: Ada prints
+    // the SUPER caption for imerobe and the POS one for plurime.
+    expect(outputLines("imerobe")).toContainEqual(
+      "-estly; -estily; most -ly, very -ly  Converting ADJ to ADV",
+    );
+    expect(outputLines("plurime")).toContainEqual("-ly; -ily;  Converting ADJ to ADV");
+  });
+
   it("improse: the word's own syncope's adverb before the slur's (latin-words.com)", () => {
     expect(rawLines("improse")).toEqual([
       "Word mod imp/inp",
