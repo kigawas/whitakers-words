@@ -2267,6 +2267,34 @@ describe("ada-compat: adjectives converted to adverbs", () => {
       "unforeseen/unexpected; [de improviso => unexpectedly/suddenly, without warning]",
     ]);
   });
+
+  it("milice: an adverb from each suffix's block, the last block's first (latin-words.com)", () => {
+    // A suffix line ends Ada's run of ADJ readings, so each block makes its
+    // own adverb, from the run's first ADJ
+    expect(outputLines("milice")).toEqual([
+      "ic                   SUFFIX",
+      "-ic; of, pertaining/belonging to; connected with; derived/coming from (place);",
+      "milic.e              ADJ    1 1 VOC S M POS",
+      "mille, milis  N (3rd) N   [XXXDS]    lesser",
+      "thousand; thousands (men/things); miles; [~ passuum => thousand paces = 1 mile]",
+      "c                    SUFFIX",
+      "-ic; of, pertaining/belonging to; connected with; derived/coming from (place);",
+      "milic.e              ADJ    1 1 VOC S M POS",
+      "milium, milii  N (2nd) N   [XXXDO]    lesser",
+      "millet;",
+      "milium, mili(i)  N (2nd) N   [XXXDX]    lesser",
+      "thousands (pl.);",
+      "e                    SUFFIX",
+      "-ly; -ily;  Converting ADJ to ADV",
+      "milic.e              ADV    POS",
+      "milium, milii  N (2nd) N   [XXXDO]    lesser",
+      "millet;",
+      "e                    SUFFIX",
+      "milic.e              ADV    POS",
+      "mille, milis  N (3rd) N   [XXXDS]    lesser",
+      "thousand; thousands (men/things); miles; [~ passuum => thousand paces = 1 mile]",
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------

@@ -43,10 +43,10 @@ export interface WordReadings {
   readonly trickSyncope: SyncopeResult | null;
 }
 
-/** An addon's base readings, with those of the addons under it. */
-function addonReadings(ar: AddonResult): ParseResult[] {
-  if (ar.type === "suffix") return [...ar.baseResults];
-  return [...ar.baseResults, ...(ar.baseAddons ?? []).flatMap(addonReadings)];
+/** An addon's base readings, then those of each addon under it, one run each. */
+function addonRuns(ar: AddonResult): (readonly ParseResult[])[] {
+  if (ar.type === "suffix") return [ar.baseResults];
+  return [ar.baseResults, ...(ar.baseAddons ?? []).flatMap(addonRuns)];
 }
 
 /**
@@ -56,52 +56,57 @@ function addonReadings(ar: AddonResult): ParseResult[] {
  * and both halves of a two-word split (magnebone).
  */
 export function fixAdverb(word: WordReadings): AddonResult[] {
-  const readings = [
-    ...word.results,
-    ...(word.sluryResult?.results ?? []),
-    ...(word.sluryResult?.syncope?.results ?? []),
-    ...(word.syncopeResult?.results ?? []),
-    ...word.trickResults,
-    ...(word.trickSyncope?.results ?? []),
-    ...word.addonResults.flatMap(addonReadings),
-    ...(word.twoWordResult?.leftResults ?? []),
-    ...(word.twoWordResult?.rightResults ?? []),
+  // Ada's runs of ADJ readings: an addon line ends one, so each addon block
+  // is a run of its own
+  const runs: (readonly ParseResult[])[] = [
+    word.results,
+    word.sluryResult?.results ?? [],
+    word.sluryResult?.syncope?.results ?? [],
+    word.syncopeResult?.results ?? [],
+    word.trickResults,
+    word.trickSyncope?.results ?? [],
+    ...word.addonResults.flatMap(addonRuns),
+    word.twoWordResult?.leftResults ?? [],
+    word.twoWordResult?.rightResults ?? [],
   ];
   const isAdverb = (r: ParseResult) => r.ir.qual.pofs === "ADV";
-  if (readings.some(isAdverb)) return [];
+  if (runs.some((run) => run.some(isAdverb))) return [];
   const out: AddonResult[] = [];
-  // Ada builds the adverb from the first ADJ reading of a run, so the stem's
-  // later entries repeat it: die gets one dius, not one per entry
-  const seen = new Set<string>();
-  for (const r of readings) {
-    const q = r.ir.qual;
-    if (q.pofs !== "ADJ") continue;
-    const { decl, cs, number, gender, comparison } = q.adj;
-    if (cs !== "VOC" || number !== "S" || gender !== "M") continue;
-    const pos = comparison === "POS" && decl.which === 1 && decl.var === 1;
-    if (!pos && comparison !== "SUPER") continue;
-    const key = `${r.stem} ${comparison}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const { addon, suf } = CONVERSIONS[comparison];
-    out.push({
-      type: "suffix",
-      addon,
-      baseResults: [
-        {
-          stem: r.stem,
-          ir: {
-            qual: { pofs: "ADV", adv: { comparison } },
-            key: 0,
-            ending: { size: suf.length, suf },
-            age: "X",
-            freq: "B",
+  for (const run of runs) {
+    // Ada builds the adverb from the first ADJ reading of a run, so the run's
+    // other entries repeat it: die gets one dius, not one per entry. capute
+    // gets one from its -ut- block and one from its -t- block.
+    const seen = new Set<string>();
+    for (const r of run) {
+      const q = r.ir.qual;
+      if (q.pofs !== "ADJ") continue;
+      const { decl, cs, number, gender, comparison } = q.adj;
+      if (cs !== "VOC" || number !== "S" || gender !== "M") continue;
+      const pos = comparison === "POS" && decl.which === 1 && decl.var === 1;
+      if (!pos && comparison !== "SUPER") continue;
+      const key = `${r.stem} ${comparison}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const { addon, suf } = CONVERSIONS[comparison];
+      out.push({
+        type: "suffix",
+        addon,
+        baseResults: [
+          {
+            stem: r.stem,
+            ir: {
+              qual: { pofs: "ADV", adv: { comparison } },
+              key: 0,
+              ending: { size: suf.length, suf },
+              age: "X",
+              freq: "B",
+            },
+            de: r.de,
+            entryIndex: r.entryIndex,
           },
-          de: r.de,
-          entryIndex: r.entryIndex,
-        },
-      ],
-    });
+        ],
+      });
+    }
   }
   // Ada walks the parse array from the end, so the last reading's adverb
   // comes first (magnebone: bon.e, then magn.e). Its caption is one shared
