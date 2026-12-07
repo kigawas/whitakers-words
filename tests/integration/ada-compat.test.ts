@@ -556,6 +556,34 @@ describe("ada-compat: the entries a suffix takes", () => {
     expect(outputLines("augum")).toEqual([]);
     expect(outputLines("rrimus")).toEqual([]);
   });
+
+  it("nostrius: the -ius comparative takes ADJ endings of keys 1 and 2, the -ius adverb no blank ending (latin-words.com)", () => {
+    expect(outputLines("nostrius")).toEqual([
+      "i                    SUFFIX",
+      "-er, makes adjective comparative;",
+      "nostri.us            ADJ    0 0 NOM S N COMP",
+      "nostri.us            ADJ    0 0 VOC S N COMP",
+      "nostri.us            ADJ    0 0 ACC S N COMP",
+      "noster, nostra, nostrum  ADJ   [XXXAX]",
+      "our;",
+    ]);
+  });
+
+  it("labentius: no labent + -ius adverb, so Two words (latin-words.com)", () => {
+    expect(outputLines("labentius")).toEqual([
+      "Two words",
+      "May be 2 words combined (labent+ius) If not obvious, probably incorrect",
+      "ius                  N      3 2 NOM S N",
+      "ius                  N      3 2 VOC S N",
+      "ius                  N      3 2 ACC S N",
+      "jus, juris  N (3rd) N   [XXXDO]    lesser",
+      "gravy; broth; soup; sauce;",
+      "law; legal system; code; right; duty; justice; court; binding decision; oath;",
+      "lab.ent              V      1 1 PRES ACTIVE  SUB 3 P",
+      "labo, labare, labavi, labatus  V (1st)   [XXXAX]",
+      "totter, be ready to fall; begin to sink; give way; waver, decline, sink; err;",
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------

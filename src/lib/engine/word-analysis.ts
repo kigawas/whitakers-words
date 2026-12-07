@@ -146,11 +146,18 @@ export function matchAndResolve(
     }
   }
 
-  // Stem key compatibility: key 0 is wildcard, otherwise must match exactly.
-  // Ada's "<=" for Stem_Key_Type: Right = Left or Right = 0.
-  if (ir.key !== 0 && stemKey !== 0 && ir.key !== stemKey) {
-    return null;
-  }
+  // Stem key compatibility, as in Ada's Reduce_Stem_List
+  // (word_package.adb:882-886): the inflection's key is the stem's, or 0. A
+  // stem of key 0, which only a suffix's target has, also takes keys 1 and 2
+  // when it is an N, ADJ or V, and no others: the -ius adverb (ADV COMP, key
+  // 0) takes none of the adverb's blank endings, whose keys are 1 to 3.
+  const keyFits =
+    ir.key === stemKey ||
+    ir.key === 0 ||
+    (stemKey === 0 &&
+      (ir.key === 1 || ir.key === 2) &&
+      (dictPofs === "N" || dictPofs === "ADJ" || dictPofs === "V"));
+  if (!keyFits) return null;
 
   // Declension/comparison compatibility + wildcard resolution
   const resolved = matchAndResolveQuality(qual, part, stemKey);
