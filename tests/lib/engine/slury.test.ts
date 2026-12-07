@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildDictionaryIndex } from "../../../src/lib/engine/dictionary-index.js";
 import { buildInflectionIndex } from "../../../src/lib/engine/inflection-index.js";
-import { trySlury } from "../../../src/lib/engine/slury.js";
+import { slurForms, trySlury } from "../../../src/lib/engine/slury.js";
 import { parseDictFile } from "../../../src/lib/parsers/dictline.js";
 import { parseInflectsFile } from "../../../src/lib/parsers/inflects.js";
 import { createEngine } from "../../../src/node/index.js";
@@ -104,6 +104,25 @@ describe("trySlury: TC_Flip", () => {
     if (result) {
       expect(result.label).toContain("se");
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// slurForms: the changed words, in Ada's order
+// ---------------------------------------------------------------------------
+describe("slurForms: the changed words Ada's Try_Slury reads", () => {
+  it("comitus: com → con, co → com, co → con, in C_Slur_Tricks' order", () => {
+    expect(slurForms("comitus")).toEqual(["conitus", "commitus", "conmitus"]);
+  });
+
+  it("adcedo, accedo: ad + c → a + cc, and a + cc → ad + c only when the first doesn't fit", () => {
+    expect(slurForms("adcedo")).toEqual(["accedo"]);
+    expect(slurForms("accedo")).toEqual(["adcedo"]);
+  });
+
+  it("a word too short, or with no table for its first letter, has none", () => {
+    expect(slurForms("ado")).toEqual([]);
+    expect(slurForms("dominus")).toEqual([]);
   });
 });
 

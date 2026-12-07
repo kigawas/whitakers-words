@@ -118,6 +118,27 @@ export function trySyncope(
   return null;
 }
 
+/**
+ * Each rule's expanded forms of the word, in the order Ada's Syncope reads
+ * them with Word (tricks.adb:56-251): rule by rule, right to left. A rule
+ * stops at the first form that reads.
+ */
+export function syncopeForms(word: string): string[][] {
+  return SYNCOPE_RULES.map((rule) => expansions(word, rule));
+}
+
+/** The rule's expanded forms of the word, right to left. */
+function expansions(word: string, rule: SyncopeRule): string[] {
+  const size = rule.fragments[0]?.length ?? 0;
+  const forms: string[] = [];
+  for (let i = word.length - 1 - rule.after; i >= rule.from; i--) {
+    if (rule.fragments.includes(word.substring(i, i + size))) {
+      forms.push(word.slice(0, i + 1) + rule.insert + word.slice(i + 1));
+    }
+  }
+  return forms;
+}
+
 function tryRule(
   word: string,
   rule: SyncopeRule,
@@ -130,11 +151,8 @@ function tryRule(
   // perfect (amore: amovere, the present infinitive with the perfect), and
   // otherwise tries the next rule: "trii" is not trivi, whose last reading is
   // trivium's.
-  const size = rule.fragments[0]?.length ?? 0;
   const isPerfect = (r: ParseResult | undefined) => r?.ir.qual.pofs === "V" && r.ir.key === 3;
-  for (let i = word.length - 1 - rule.after; i >= rule.from; i--) {
-    if (!rule.fragments.includes(word.substring(i, i + size))) continue;
-    const expanded = word.slice(0, i + 1) + rule.insert + word.slice(i + 1);
+  for (const expanded of expansions(word, rule)) {
     const results = analyzeWord(expanded, inflIndex, dictIndex);
     if (results.length === 0) continue;
     const explained = isPerfect(lastReading(results));

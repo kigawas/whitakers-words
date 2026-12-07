@@ -92,114 +92,85 @@ const SLUR_TABLE: Record<string, SluryOp[]> = {
 // Core slury logic
 // ---------------------------------------------------------------------------
 
-/**
- * Ada's Tword: a transformed word's swept readings and its syncope, or null
- * if it has neither.
- */
-type Tword = (word: string) => Pick<SluryResult, "results" | "syncope"> | null;
+/** A changed word Ada's Try_Slury reads, and how it explains it. */
+type SlurTrial = Pick<SluryResult, "label" | "explanation"> & { readonly form: string };
 
 /**
  * Ada's Slur procedure — bidirectional prefix assimilation.
  * Direction 1: prefix + consonant → vowel + doubled consonant
  *   "adtingo" → "attingo" (ad + t → a + tt)
- * Direction 2: vowel + doubled consonant → prefix + consonant
+ * Direction 2, only when direction 1 doesn't fit: vowel + doubled consonant
+ * → prefix + consonant
  *   "ammoveo" → "admoveo" (a + mm → ad + m)
  */
-function trySlurOp(word: string, prefix: string, tword: Tword): SluryResult | null {
+function slurTrial(word: string, prefix: string): SlurTrial | undefined {
   const pl = prefix.length;
   const vowelPart = prefix.slice(0, pl - 1); // e.g., "a" for "ad", "su" for "sub"
+  if (word.length < pl + 2) return undefined;
 
-  // Direction 1: word starts with prefix + consonant → try vowel + doubled consonant
-  if (word.length >= pl + 2 && word.startsWith(prefix)) {
-    const c = word[pl];
-    if (c && !VOWELS.has(c)) {
-      const transformed = vowelPart + c + word.slice(pl);
-      const read = tword(transformed);
-      if (read) {
-        return {
-          label: `Slur ${prefix}/${vowelPart}~`,
-          explanation: `An initial '${prefix}' may be rendered by ${vowelPart}~`,
-          ...read,
-        };
-      }
-    }
+  const c = word[pl];
+  if (word.startsWith(prefix) && c && !VOWELS.has(c)) {
+    return {
+      form: vowelPart + c + word.slice(pl),
+      label: `Slur ${prefix}/${vowelPart}~`,
+      explanation: `An initial '${prefix}' may be rendered by ${vowelPart}~`,
+    };
   }
-
-  // Direction 2: word starts with vowel part + doubled consonant → try prefix + consonant
-  if (
-    word.length >= pl + 2 &&
-    word.startsWith(vowelPart) &&
-    word[pl - 1] === word[pl] &&
-    word[pl] !== undefined &&
-    !VOWELS.has(word[pl])
-  ) {
-    const transformed = prefix + word.slice(pl);
-    const read = tword(transformed);
-    if (read) {
-      return {
-        label: `Slur ${vowelPart}~/${prefix}`,
-        explanation: `An initial '${vowelPart}~' may be rendered by ${prefix}`,
-        ...read,
-      };
-    }
+  if (word.startsWith(vowelPart) && word[pl - 1] === c && c && !VOWELS.has(c)) {
+    return {
+      form: prefix + word.slice(pl),
+      label: `Slur ${vowelPart}~/${prefix}`,
+      explanation: `An initial '${vowelPart}~' may be rendered by ${prefix}`,
+    };
   }
-
-  return null;
+  return undefined;
 }
 
 /**
  * Ada's Flip procedure — one-direction replacement at word start.
  */
-function tryFlipOp(
-  word: string,
-  old: string,
-  replacement: string,
-  tword: Tword,
-): SluryResult | null {
-  if (word.length >= old.length + 2 && word.startsWith(old)) {
-    const transformed = replacement + word.slice(old.length);
-    const read = tword(transformed);
-    if (read) {
-      return {
-        label: `Word mod ${old}/${replacement}`,
-        explanation: `An initial '${old}' may be rendered by '${replacement}'`,
-        ...read,
-      };
-    }
-  }
-  return null;
+function flipTrial(word: string, old: string, replacement: string): SlurTrial | undefined {
+  if (word.length < old.length + 2 || !word.startsWith(old)) return undefined;
+  return {
+    form: replacement + word.slice(old.length),
+    label: `Word mod ${old}/${replacement}`,
+    explanation: `An initial '${old}' may be rendered by '${replacement}'`,
+  };
 }
 
 /**
- * Ada's Flip_Flop procedure — bidirectional replacement at word start.
+ * Ada's Flip_Flop procedure — bidirectional replacement at word start. x2 →
+ * x1 is explained as x1 → x2 still (tricks.adb:917-921): comiugis is "Word
+ * mod com/con", "An initial 'con' may be rendered by 'com'".
  */
-function tryFlipFlopOp(word: string, x1: string, x2: string, tword: Tword): SluryResult | null {
-  // x1 → x2
-  if (word.length >= x1.length + 2 && word.startsWith(x1)) {
-    const transformed = x2 + word.slice(x1.length);
-    const read = tword(transformed);
-    if (read) {
-      return {
-        label: `Word mod ${x1}/${x2}`,
-        explanation: `An initial '${x1}' may be rendered by '${x2}'`,
-        ...read,
-      };
-    }
-  }
-  // x2 → x1, explained as x1 → x2 still (tricks.adb:917-921): comiugis is
-  // "Word mod com/con", "An initial 'con' may be rendered by 'com'"
-  if (word.length >= x2.length + 2 && word.startsWith(x2)) {
-    const transformed = x1 + word.slice(x2.length);
-    const read = tword(transformed);
-    if (read) {
-      return {
-        label: `Word mod ${x2}/${x1}`,
-        explanation: `An initial '${x1}' may be rendered by '${x2}'`,
-        ...read,
-      };
-    }
-  }
-  return null;
+function flipFlopTrial(word: string, x1: string, x2: string): SlurTrial | undefined {
+  const explanation = `An initial '${x1}' may be rendered by '${x2}'`;
+  const x1Trial = flipTrial(word, x1, x2);
+  if (x1Trial) return x1Trial;
+  const x2Trial = flipTrial(word, x2, x1);
+  return x2Trial && { ...x2Trial, explanation };
+}
+
+/** The changed words Ada's Try_Slury reads, in its table's order: at most one for each trick. */
+function slurTrials(word: string): SlurTrial[] {
+  const ops = SLUR_TABLE[word[0] ?? ""] ?? [];
+  return ops.flatMap((op) => {
+    const trial =
+      op.type === "slur"
+        ? slurTrial(word, op.prefix)
+        : op.type === "flip"
+          ? flipTrial(word, op.old, op.new)
+          : flipFlopTrial(word, op.x1, op.x2);
+    return trial ? [trial] : [];
+  });
+}
+
+/**
+ * The changed words Ada's Try_Slury reads (tricks.adb:813-1061), in order.
+ * Its Tword reads each with Word, then its syncope.
+ */
+export function slurForms(word: string): string[] {
+  return slurTrials(word).map((trial) => trial.form);
 }
 
 /**
@@ -212,34 +183,17 @@ export function trySlury(
   dictIndex: DictionaryIndex,
   options: SweepOptions = {},
 ): SluryResult | null {
-  if (word.length < 4) return null;
-
-  const firstChar = word[0];
-  if (!firstChar) return null;
-  const ops = SLUR_TABLE[firstChar];
-  if (!ops) return null;
-
-  const tword: Tword = (w) => {
-    const results = analyzeWord(w, inflIndex, dictIndex);
-    const syncope = trySyncope(w, inflIndex, dictIndex, options);
-    if (results.length === 0 && !syncope) return null;
-    return { results: results.length > 0 ? listSweep(results, options) : [], syncope };
-  };
-  for (const op of ops) {
-    let result: SluryResult | null = null;
-    switch (op.type) {
-      case "slur":
-        result = trySlurOp(word, op.prefix, tword);
-        break;
-      case "flip":
-        result = tryFlipOp(word, op.old, op.new, tword);
-        break;
-      case "flip_flop":
-        result = tryFlipFlopOp(word, op.x1, op.x2, tword);
-        break;
-    }
-    if (result) return result;
+  for (const { form, label, explanation } of slurTrials(word)) {
+    // Ada's Tword: the changed word's readings and its syncope
+    const results = analyzeWord(form, inflIndex, dictIndex);
+    const syncope = trySyncope(form, inflIndex, dictIndex, options);
+    if (results.length === 0 && !syncope) continue;
+    return {
+      label,
+      explanation,
+      results: results.length > 0 ? listSweep(results, options) : [],
+      syncope,
+    };
   }
-
   return null;
 }
