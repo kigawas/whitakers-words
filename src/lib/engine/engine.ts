@@ -27,7 +27,7 @@ import {
 } from "./english-search.js";
 import { fixAdverb } from "./fix-adverb.js";
 import { buildInflectionIndex, type InflectionIndex } from "./inflection-index.js";
-import { type AdaWord, lastSearchFinds } from "./last-search.js";
+import { type AdaWord, lastSearch } from "./last-search.js";
 import { type EntryOrder, listSweep, type SweepOptions } from "./list-sweep.js";
 import { parseRomanNumeral } from "./roman-numerals.js";
 import { type SluryResult, trySlury } from "./slury.js";
@@ -99,7 +99,7 @@ export class WordsEngine {
   readonly #allPrefixes: AddonsData["prefixes"];
   readonly #tickons: AddonsData["tickons"];
   readonly #suffixes: AddonsData["suffixes"];
-  /** What the replay of Ada's searches needs (lastSearchFinds). */
+  /** What the replay of Ada's searches needs (lastSearch). */
   readonly #adaWord: AdaWord;
 
   /**
@@ -245,9 +245,12 @@ export class WordsEngine {
     // reads respicio's imperative, which the sweep drops, so it is not
     // re- + spic, and "sequae"'s trick reads seque, so it isn't Two words.
     const addonResults: AddonResult[] = [...reading.addons];
+    // The readings Ada's fixes pass gives by its last search's entries (6.)
+    let lastSearchReadings: readonly ParseResult[] = [];
     const noResults = (trickRead = trickAnnotations.length > 0) =>
       !trickRead &&
       reading.results.length === 0 &&
+      lastSearchReadings.length === 0 &&
       uniqueResults.length === 0 &&
       addonResults.length === 0 &&
       sluryResult === null &&
@@ -273,22 +276,32 @@ export class WordsEngine {
     // still runs after it (tricks.adb:757-768): promiset, atuis.
     let trickStopsTwoWords = false;
 
-    // 6. The prefixes and suffixes, as Ada's Prune_Stems tries them: a prefix
-    // first, unless Ada's last dictionary search found an entry, when the
-    // suffixes come first. That search is the word's own (auria), or a word
-    // tried on it since (anores' syncope, anoveres).
+    // 6. The prefixes and suffixes, as Ada's Prune_Stems tries them, by what
+    // Ada's last dictionary search found. That search is the word's own
+    // (auria), or a word tried on it since (anores' syncope, anoveres). If it
+    // found nothing, a prefix first. If it found an entry, the word is first
+    // read by that search's entries, which can be another word's: abses is
+    // read by absis, found for its syncope's absises. Those readings count
+    // before the sweep, so conecta, whose readings it drops, is UNKNOWN. Only
+    // if they read nothing, the suffixes come, and then the prefixes.
     if (noResults()) {
-      addonResults.push(
-        ...tryFixes(
-          lowerWord,
-          this.#allPrefixes,
-          this.#suffixes,
-          this.#inflIndex,
-          this.#dictIndex,
-          lastSearchFinds(lowerWord, this.#adaWord),
-          sweep,
-        ),
-      );
+      const last = lastSearch(lowerWord, this.#adaWord);
+      if (last.readings.length > 0) {
+        lastSearchReadings = last.readings;
+        results = listSweep([...last.readings], sweep);
+      } else {
+        addonResults.push(
+          ...tryFixes(
+            lowerWord,
+            this.#allPrefixes,
+            this.#suffixes,
+            this.#inflIndex,
+            this.#dictIndex,
+            last.found,
+            sweep,
+          ),
+        );
+      }
     }
 
     // 7. If no results, try tricks (spelling variations). Ada tries them

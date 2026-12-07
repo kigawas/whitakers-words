@@ -3258,6 +3258,21 @@ describe("ada-compat: a prefix and a suffix, as Ada's Apply_Suffix reads them", 
     ]);
   });
 
+  it("abses: the last search is its syncope's absises, and absis's stem reads abses by its length, so no fixes (latin-words.com)", () => {
+    // Prune_Stems reads the word by the last search's entries before any
+    // prefix or suffix, and Reduce_Stem_List matches stems by length alone
+    expect(outputLines("abses")).toEqual([
+      "abses                N      3 1 NOM S F",
+      "abses                N      3 1 VOC S F",
+      "absis, absidis  N (3rd) F   [XSXCO]",
+      "arc described by a planet; arc, segment of a circle; kind of round vessel/bowl;",
+    ]);
+  });
+
+  it("conecta: the last search's entries read it, and the sweep drops those readings, so UNKNOWN (latin-words.com)", () => {
+    expect(outputLines("conecta")).toEqual([]);
+  });
+
   it("comitus: comit is in the dictionary, but the last search is the slur's conmitus, so a prefix first (latin-words.com)", () => {
     expect(outputLines("comitus")).toEqual([
       "com                  PREFIX",

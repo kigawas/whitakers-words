@@ -4,24 +4,30 @@
 // Ada's Pass reads a word without fixes, then its slur, syncope and
 // enclitic, and only for a word none of those reads, again with only fixes
 // (parse.adb:650-695). That pass skips the dictionary search (Do_Only_Fixes,
-// word_package.adb:1326), so Prune_Stems decides whether to try a prefix or
-// the suffixes first (word_package.adb:1332-1374) by what the last search
-// found, in its one global list, whichever word that search was for: the
-// word's own, or a word tried on it since. The port replays those searches.
+// word_package.adb:1326), so Prune_Stems goes by what the last search found,
+// in its one global list (Pdl), whichever word that search was for: the
+// word's own, or a word tried on it since (word_package.adb:1332-1374). The
+// port replays those searches.
 //
 // It leaves out the searches of Word's Qu pass (Process_Qu_Pronouns and
-// Process_Packons, word_package.adb:1755-1845), which a qu- or cu- word runs
-// last, in the fixes pass itself.
+// Process_Packons, word_package.adb:1755-1845), which a word starting qu- or
+// cu-, after a tickon or not, or aliqu- or alicu-, runs last, in the fixes
+// pass itself.
 // ---------------------------------------------------------------------------
 
 import type { TackonItem } from "../types/addons.js";
 import type { InflectionRecord } from "../types/inflections.js";
 import { isRegular, subtractTackon, type WordReading } from "./addons-engine.js";
-import { type DictionaryIndex, lookupStems } from "./dictionary-index.js";
+import { type DictionaryIndex, type DictionaryStem, lookupStems } from "./dictionary-index.js";
 import type { InflectionIndex } from "./inflection-index.js";
 import { slurForms } from "./slury.js";
 import { syncopeForms } from "./syncope.js";
-import { runInflections } from "./word-analysis.js";
+import {
+  type ParseResult,
+  reduceStemList,
+  runInflections,
+  type StemEndingPair,
+} from "./word-analysis.js";
 
 /** What the replay needs of the engine: its indexes, its tackons, and Word. */
 export interface AdaWord {
@@ -35,25 +41,44 @@ export interface AdaWord {
   readWord(word: string): WordReading;
 }
 
+/** What Ada's last dictionary search before its fixes pass leaves them. */
+export interface LastSearch {
+  /**
+   * Pdl_Index /= 0: the search found an entry. anores is last searched as its
+   * syncope's anoveres, which finds nothing, though an is in the dictionary.
+   */
+  readonly found: boolean;
+  /**
+   * The word's readings by the entries the search found, which Prune_Stems
+   * tries before any prefix or suffix when it found one (Reduce_Stem_List,
+   * word_package.adb:1361). It matches the word's stems to them by length
+   * alone, so another word's entries can read it: abses is read by absis,
+   * found for its syncope's absises.
+   */
+  readonly readings: readonly ParseResult[];
+}
+
 /**
- * Whether Ada's last dictionary search before its fixes pass found an entry
- * (Pdl_Index /= 0), for a word nothing reads: no slur, syncope or enclitic
- * of it. anores is last searched as its syncope's anoveres, which finds
- * nothing, though an is in the dictionary.
+ * Ada's last dictionary search before its fixes pass, for a word nothing
+ * reads: no slur, syncope or enclitic of it.
  */
-export function lastSearchFinds(word: string, ada: AdaWord): boolean {
+export function lastSearch(word: string, ada: AdaWord): LastSearch {
   const pass = new Pass(ada);
   pass.word(word);
   pass.slury(word);
   pass.syncope(word);
   pass.enclitic(word);
-  return pass.found;
+  const pairs = regularPairs(word, ada.inflIndex);
+  return {
+    found: pass.pdl.length > 0,
+    readings: reduceStemList(pairs, pass.pdl, ada.dictIndex),
+  };
 }
 
 /** Ada's searches on a word, in its order, and what the last one found. */
 class Pass {
-  /** Pdl_Index /= 0: the last search found an entry. */
-  found = false;
+  /** Ada's Pdl: the dictionary stems the last search found. */
+  pdl: readonly DictionaryStem[] = [];
   readonly #ada: AdaWord;
   readonly #readings = new Map<string, WordReading>();
 
@@ -117,28 +142,27 @@ class Pass {
   }
 
   /**
-   * Prune_Stems' search (word_package.adb:1313-1330) of every stem
-   * Run_Inflections leaves. Its inflection sections leave out the qu-
-   * endings, PRON 1 and 2, which only the Qu pass reads (makeinfl.adb:146-150).
-   * With no stem at all, Prune_Stems returns before it searches.
+   * Prune_Stems' search (word_package.adb:1313-1330) of every stem the
+   * Regular inflections leave. With no stem at all, Prune_Stems returns
+   * before it searches, and the Pdl stays as it was.
    */
   #search(word: string): void {
-    const pairs = runInflections(word, this.#ada.inflIndex).filter(({ ir }) => !isQuEnding(ir));
+    const pairs = regularPairs(word, this.#ada.inflIndex);
     if (pairs.length === 0) return;
-    this.found = pairs.some(({ stem }) => this.#finds(stem));
+    this.pdl = [...new Set(pairs.map(({ stem }) => stem))].flatMap((stem) => this.#find(stem));
   }
 
   /**
-   * Whether Search_Dictionaries finds the stem (word_package.adb:506-574):
-   * the blank stem always, a one-letter stem among the one-letter stems of
-   * all entries, and a longer one among the entries of its Regular search.
+   * What Search_Dictionaries finds for the stem (word_package.adb:506-574):
+   * the blank stem's entry, the one-letter stems of all entries, and a longer
+   * stem's entries in its Regular search.
    */
-  #finds(stem: string): boolean {
+  #find(stem: string): readonly DictionaryStem[] {
     const { dictIndex } = this.#ada;
-    if (stem === "") return dictIndex.blankStems.length > 0;
+    if (stem === "") return dictIndex.blankStems;
     const found = lookupStems(dictIndex, stem);
-    if (stem.length === 1) return found.length > 0;
-    return found.some((ds) => {
+    if (stem.length === 1) return found;
+    return found.filter((ds) => {
       const entry = dictIndex.entries[ds.entryIndex];
       return entry !== undefined && isRegular(entry.part);
     });
@@ -152,6 +176,15 @@ class Pass {
     }
     return reading;
   }
+}
+
+/**
+ * The word's stem/ending pairs as Ada's Regular inflection sections give them,
+ * which leave out the qu- endings, PRON 1 and 2, that only the Qu pass reads
+ * (makeinfl.adb:146-150).
+ */
+function regularPairs(word: string, inflIndex: InflectionIndex): StemEndingPair[] {
+  return runInflections(word, inflIndex).filter(({ ir }) => !isQuEnding(ir));
 }
 
 function reads({ results, uniques, addons }: WordReading): boolean {

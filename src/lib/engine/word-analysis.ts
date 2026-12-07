@@ -114,6 +114,29 @@ export function searchDictionaries(
 }
 
 /**
+ * The readings of the word's stem/ending pairs by dictionary stems found for
+ * another word, as Ada's Reduce_Stem_List gives them: it matches a pair to a
+ * dictionary stem by length alone (word_package.adb:867-873), which within one
+ * word's own search is the same as matching its text. abses reads absis's
+ * stem, found for its syncope's absises: "abses N 3 1 NOM S F".
+ */
+export function reduceStemList(
+  pairs: readonly StemEndingPair[],
+  found: readonly DictionaryStem[],
+  dictIndex: DictionaryIndex,
+): ParseResult[] {
+  return found.flatMap((ds) => {
+    const entry = dictIndex.entries[ds.entryIndex];
+    if (!entry) return [];
+    return pairs.flatMap(({ stem, ir }) => {
+      if (stem.length !== ds.stem.length) return [];
+      const resolved = matchAndResolve(ir, entry.part, ds.stemKey);
+      return resolved ? [{ stem, ir: resolved, de: entry, entryIndex: ds.entryIndex }] : [];
+    });
+  });
+}
+
+/**
  * Check whether an inflection (a stem/ending split) fits a part-entry, and
  * resolve its wildcards in one pass. Returns the resolved InflectionRecord if
  * compatible, null if not. Combines Ada's POS check, declension check, and
