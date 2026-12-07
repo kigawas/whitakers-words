@@ -584,6 +584,27 @@ describe("ada-compat: the entries a suffix takes", () => {
       "totter, be ready to fall; begin to sink; give way; waver, decline, sink; err;",
     ]);
   });
+
+  it("vvtum: vvt ends in -ut-, as a suffix is cut with u and v alike (latin-words.com)", () => {
+    const vvtum = [
+      "vvt.um               ADJ    1 1 NOM S N POS",
+      "vvt.um               ADJ    1 1 VOC S N POS",
+      "vvt.um               ADJ    1 1 ACC S M POS",
+      "vvt.um               ADJ    1 1 ACC S N POS",
+    ];
+    expect(outputLines("vvtum")).toEqual([
+      "ut                   SUFFIX",
+      "-ed, having, having a, provided with; -able;",
+      ...vvtum,
+      "vis, vis  N (3rd) F   [XXXAX]",
+      "strength (sg. only), force, power, might, violence;",
+      "t                    SUFFIX",
+      "-ed, having, having a, provided with; -able;",
+      ...vvtum,
+      "uva, uvae  N (1st) F   [XXXBX]",
+      "grape;",
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------

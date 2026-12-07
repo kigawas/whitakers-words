@@ -467,15 +467,22 @@ function subtractPrefix(stem: string, prefix: PrefixItem): string | undefined {
 /**
  * The stem without the suffix at its end, or undefined if it does not end in
  * it, with the suffix's connect letter before it, or is no longer than it
- * (Ada's Subtract_Suffix, addons_package.adb:288).
+ * (Ada's Subtract_Suffix, addons_package.adb:288). It compares the end as
+ * Ada's Equ there does (addons_package.adb:27-49), with u and v alike but not
+ * i and j: diu ends in -iv.
  */
 function subtractSuffix(stem: string, suffix: SuffixItem): string | undefined {
   const fix = suffix.fix.toLowerCase();
-  if (stem.length <= fix.length || !stem.endsWith(fix)) return undefined;
+  if (stem.length <= fix.length) return undefined;
   const base = stem.slice(0, -fix.length);
+  if (uvFold(stem.slice(base.length)) !== uvFold(fix)) return undefined;
   const connect = suffix.connect.trim().toLowerCase();
   if (connect !== "" && !base.endsWith(connect)) return undefined;
   return base;
+}
+
+function uvFold(text: string): string {
+  return text.replaceAll("v", "u");
 }
 
 /**
