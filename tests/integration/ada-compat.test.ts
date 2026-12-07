@@ -2075,15 +2075,22 @@ describe("ada-compat: adjectives converted to adverbs", () => {
     ]);
   });
 
-  it("magnebone: so do both halves of a two-word split (latin-words.com)", () => {
-    // Ada repeats magn.e ADV, once per ADJ reading before it drops duplicates
-    expect(outputLines("magnebone")).toEqual(
-      expect.arrayContaining([
-        "-ly; -ily;  Converting ADJ to ADV",
-        "magn.e               ADV    POS",
-        "bon.e                ADV    POS",
-      ]),
-    );
+  it("magnebone: so do both halves of a two-word split, the last first (latin-words.com)", () => {
+    // Fix_Adverb walks the parse array from the end, and prints its caption
+    // once (Xp.Ppp_Meaning). Ada then repeats magn.e ADV, once per ADJ
+    // reading before it drops duplicates; the port prints it once.
+    const lines = outputLines("magnebone");
+    expect(lines.slice(lines.indexOf("e                    SUFFIX"))).toEqual([
+      "e                    SUFFIX",
+      "-ly; -ily;  Converting ADJ to ADV",
+      "bon.e                ADV    POS",
+      "bonus, bona -um, melior -or -us, optimus -a -um  ADJ   [XXXAO]",
+      "good, honest, brave, noble, kind, pleasant, right, useful; valid; healthy;",
+      "e                    SUFFIX",
+      "magn.e               ADV    POS",
+      "magnus, magna -um, major -or -us, maximus -a -um  ADJ   [XXXAO]",
+      "large/great/big/vast/huge; much; powerful; tall/long/broad; extensive/spacious;",
+    ]);
   });
 
   it("inpure: nothing added, as the slur reads the adverb impure (latin-words.com)", () => {
@@ -2146,6 +2153,31 @@ describe("ada-compat: adjectives converted to adverbs", () => {
       "gravissi.me          ADV    SUPER",
       "gravis, grave, gravior -or -us, gravissimus -a -um  ADJ   [XXXAX]",
       "heavy; painful; important; serious; pregnant; grave, oppressive, burdensome;",
+    ]);
+  });
+
+  it("improse: the word's own syncope's adverb before the slur's (latin-words.com)", () => {
+    expect(rawLines("improse")).toEqual([
+      "Word mod imp/inp",
+      "An initial 'inp' may be rendered by 'imp'",
+      "Syncope   s => vis",
+      "",
+      "inprovis.e           ADJ    1 1 VOC S M POS",
+      "inprovisus, inprovisa, inprovisum  ADJ   [XXXCO]",
+      "unforeseen/unexpected; [de improviso => unexpectedly/suddenly, without warning]",
+      "Syncope   s => vis",
+      "improvis.e           ADJ    1 1 VOC S M POS",
+      "improvisus, improvisa, improvisum  ADJ   [XXXBO]",
+      "unforeseen/unexpected; [de improviso => unexpectedly/suddenly, without warning]",
+      "e                    SUFFIX",
+      "-ly; -ily;  Converting ADJ to ADV",
+      "improvis.e           ADV    POS",
+      "improvisus, improvisa, improvisum  ADJ   [XXXBO]",
+      "unforeseen/unexpected; [de improviso => unexpectedly/suddenly, without warning]",
+      "e                    SUFFIX",
+      "inprovis.e           ADV    POS",
+      "inprovisus, inprovisa, inprovisum  ADJ   [XXXCO]",
+      "unforeseen/unexpected; [de improviso => unexpectedly/suddenly, without warning]",
     ]);
   });
 });

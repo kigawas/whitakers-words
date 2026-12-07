@@ -246,7 +246,9 @@ function pushAddon(
 ): void {
   const addonName = ar.type === "tackon" ? ar.addon.word : ar.addon.fix;
   lines.push(`${addonName.padEnd(STEM_DOT_WIDTH)}${ar.type.toUpperCase()}`);
-  lines.push(truncateMeaning(ar.addon.mean));
+  // Every ADDONS.LAT addon has a meaning; an adverb's "e" line after the
+  // first has none, as Ada prints Fix_Adverb's caption once (fix-adverb.ts)
+  if (ar.addon.mean !== "") lines.push(truncateMeaning(ar.addon.mean));
   const base =
     ar.type === "tackon"
       ? { uniques: ar.baseUniques ?? [], results: ar.baseResults, addons: ar.baseAddons ?? [] }

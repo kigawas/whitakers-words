@@ -323,8 +323,10 @@ function renderUnique(u) {
  */
 function renderAddon(ar) {
   const addonName = ar.type === "tackon" ? ar.addon.word : ar.addon.fix;
+  // An adverb's "e" after the first has no caption, as in Ada
+  const mean = ar.addon.mean ? ` &mdash; ${esc(ar.addon.mean)}` : "";
   const parts = [
-    `<div class="addon-note"><span class="addon-type">${esc(ar.type.toUpperCase())}</span> <span class="addon-name">${esc(addonName)}</span> &mdash; ${esc(ar.addon.mean)}</div>`,
+    `<div class="addon-note"><span class="addon-type">${esc(ar.type.toUpperCase())}</span> <span class="addon-name">${esc(addonName)}</span>${mean}</div>`,
   ];
   if (ar.type === "tackon") {
     for (const u of ar.baseUniques ?? []) parts.push(renderUnique(u));
