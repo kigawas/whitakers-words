@@ -1,6 +1,7 @@
 import type { UniqueEntry } from "../parsers/uniques.js";
 import { equStr } from "../support/latin-string.js";
 import type { PrefixItem, SuffixItem, TackonItem } from "../types/addons.js";
+import type { PartEntry } from "../types/dictionary.js";
 import type { QualityRecord } from "../types/inflections.js";
 import { matchesDecn } from "../types/matching.js";
 import type { DictionaryIndex } from "./dictionary-index.js";
@@ -373,9 +374,7 @@ function prefixTakes(prefix: PrefixItem, r: ParseResult): boolean {
   if (r.stem === "") return false;
   const { root } = prefix.entr;
   const part = r.de.part;
-  if (part.pofs === "INTERJ" || part.pofs === "CONJ") return false;
-  if (part.pofs === "N" && part.n.decl.which === 9 && part.n.decl.var === 8) return false;
-  if (part.pofs === "ADJ" && part.adj.decl.which === 9 && part.adj.decl.var === 8) return false;
+  if (part.pofs === "INTERJ" || part.pofs === "CONJ" || isAbbreviation(part)) return false;
   return root === "X" || part.pofs === root;
 }
 
@@ -427,7 +426,9 @@ function subtractSuffix(stem: string, suffix: SuffixItem): string | undefined {
  * Reduce_Stem_List matches them (word_package.adb:805-842): an entry with
  * `base` as a stem of the suffix's root and root key, read as the suffix's
  * target. The target acts as the part-entry each inflection of the stem must
- * fit, so the "ic" suffix's ADJ 1 1 takes no stray ADJ 3 6 "a" ending.
+ * fit, so the "ic" suffix's ADJ 1 1 takes no stray ADJ 3 6 "a" ending. No
+ * suffix goes on an abbreviation, nor on a packon or a qu- pronoun, which
+ * Ada's dictionary search leaves to the Qu pass: cuare is not cu + -ar-.
  */
 function suffixReadings(
   pairs: readonly StemEndingPair[],
@@ -440,7 +441,7 @@ function suffixReadings(
   const readings: ParseResult[] = [];
   for (const ds of lookupStems(dictIndex, base)) {
     const entry = dictIndex.entries[ds.entryIndex];
-    if (!entry) continue;
+    if (!entry || !isRegular(entry.part) || isAbbreviation(entry.part)) continue;
     if (root !== "X" && entry.part.pofs !== root) continue;
     if (rootKey !== 0 && rootKey !== ds.stemKey) continue;
     for (const pair of pairs) {
@@ -450,4 +451,19 @@ function suffixReadings(
     }
   }
   return readings;
+}
+
+/**
+ * Whether Ada's Regular dictionary search finds an entry: any but a packon
+ * or a qu- pronoun, which it leaves to the Qu pass (word_package.adb:374-381).
+ */
+function isRegular(part: PartEntry): boolean {
+  return part.pofs !== "PACK" && !(part.pofs === "PRON" && part.pron.decl.which === 1);
+}
+
+/** Whether an entry is an abbreviation (N or ADJ 9 8), which takes no prefix or suffix. */
+function isAbbreviation(part: PartEntry): boolean {
+  if (part.pofs === "N") return part.n.decl.which === 9 && part.n.decl.var === 8;
+  if (part.pofs === "ADJ") return part.adj.decl.which === 9 && part.adj.decl.var === 8;
+  return false;
 }

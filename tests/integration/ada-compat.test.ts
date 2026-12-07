@@ -547,6 +547,17 @@ describe("ada-compat: a prefix takes only words of its root", () => {
   });
 });
 
+describe("ada-compat: the entries a suffix takes", () => {
+  it("cuare: no cu + -ar-, as a suffix takes no qu- pronoun or packon (latin-words.com: UNKNOWN)", () => {
+    expect(outputLines("cuare")).toEqual([]);
+  });
+
+  it("augum, rrimus: no Aug. + -um, R. + -ri-, as a suffix takes no abbreviation (latin-words.com: UNKNOWN)", () => {
+    expect(outputLines("augum")).toEqual([]);
+    expect(outputLines("rrimus")).toEqual([]);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Comprehensive word output checks — tricks, syncope, slury, tackons
 // ---------------------------------------------------------------------------
