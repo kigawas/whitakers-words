@@ -2987,3 +2987,58 @@ describe("ada-compat: tickons, as Ada's Qu pass reads them", () => {
     }
   });
 });
+
+describe("ada-compat: a prefix and a suffix, as Ada's Apply_Suffix reads them", () => {
+  it("asentem, asantem: a- on the stem -t- leaves, as none is in the dictionary (latin-words.com)", () => {
+    const head = [
+      "a                    PREFIX",
+      "- away, off; - aside;",
+      "t                    SUFFIX",
+      "try to do -, keep doing - (Intensive/Iterative - forcible or iterative action);",
+    ];
+    expect(outputLines("asentem")).toEqual([
+      ...head,
+      "sent.em              V      1 1 PRES ACTIVE  SUB 1 S",
+      "seneo, senere, -, -  V (2nd)   [XXXDX]    lesser",
+      "be old;",
+    ]);
+    expect(outputLines("asantem")).toEqual([
+      ...head,
+      "sant.em              V      1 1 PRES ACTIVE  SUB 1 S",
+      "sano, sanare, sanavi, sanatus  V (1st)   [XXXDX]    lesser",
+      "cure, heal; correct; quiet;",
+    ]);
+  });
+
+  it("birum: not bi- + R. + -um, as no suffix goes on an abbreviation, so b/p reads it (latin-words.com)", () => {
+    expect(outputLines("birum")).toEqual([
+      "Word mod b/p",
+      "An internal 'b' might be rendered by 'p'",
+      "pir.um               N      2 1 ACC S F",
+      "pir.um               N      2 1 GEN P F                   uncommon",
+      "pirus, piri  N (2nd) F   [XXXDX]    lesser",
+      "pear-tree;",
+      "pir.um               N      2 2 NOM S N",
+      "pir.um               N      2 2 VOC S N",
+      "pir.um               N      2 2 ACC S N",
+      "pir.um               N      2 2 GEN P N                   uncommon",
+      "pirum, piri  N (2nd) N   [XXXDX]    lesser",
+      "pear;",
+    ]);
+  });
+
+  it("conveneree: con- on the stem -e- leaves, so not Two words (latin-words.com)", () => {
+    // Ada's Fix_Adverb then prints the con line again before each adverb,
+    // which the port doesn't yet
+    expect(outputLines("conveneree").slice(0, 8)).toEqual([
+      "con                  PREFIX",
+      "- together; completely, strongly, forcibly, violently;",
+      "e                    SUFFIX",
+      "make of;",
+      "venere.e             ADJ    1 1 VOC S M POS",
+      "Venus, Veneris  N (3rd) F   [XEIAO]",
+      "Venus, Roman goddess of sexual love and generation; planet Venus; charm/grace;",
+      "sexual activity/appetite/intercourse; [~ tali => best dice throw];",
+    ]);
+  });
+});

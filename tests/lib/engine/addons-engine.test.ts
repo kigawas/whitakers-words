@@ -252,12 +252,24 @@ describe("tryPrefixes", () => {
 
 describe("trySuffixes", () => {
   it("strips suffix and filters by root POS", () => {
-    const results = trySuffixes("regalis", addonsData.suffixes, inflIndex, dictIndex);
+    const results = trySuffixes(
+      "regalis",
+      addonsData.suffixes,
+      addonsData.prefixes,
+      inflIndex,
+      dictIndex,
+    );
     expect(results).toBeInstanceOf(Array);
   });
 
   it("returns empty for nonsense word", () => {
-    const results = trySuffixes("xz", addonsData.suffixes, inflIndex, dictIndex);
+    const results = trySuffixes(
+      "xz",
+      addonsData.suffixes,
+      addonsData.prefixes,
+      inflIndex,
+      dictIndex,
+    );
     expect(results).toHaveLength(0);
   });
 });

@@ -52,6 +52,11 @@ export interface PrefixResult {
 export interface SuffixResult {
   readonly type: "suffix";
   readonly addon: SuffixItem;
+  /**
+   * The prefix off the stem the suffix leaves, when that stem is not in the
+   * dictionary: "asentem" = a- + sen + -t-. Ada prints its line first.
+   */
+  readonly prefix?: PrefixItem;
   readonly baseResults: readonly ParseResult[];
 }
 
@@ -371,9 +376,12 @@ function matchesPrefix(word: string, fix: string): boolean {
  * prefix's: aerat is not a- + .erat.
  */
 function prefixTakes(prefix: PrefixItem, r: ParseResult): boolean {
-  if (r.stem === "") return false;
+  return r.stem !== "" && prefixTakesPart(prefix, r.de.part);
+}
+
+/** Whether a prefix can attach to an entry of this part: an entry's own, or a suffix's target. */
+function prefixTakesPart(prefix: PrefixItem, part: PartEntry): boolean {
   const { root } = prefix.entr;
-  const part = r.de.part;
   if (part.pofs === "INTERJ" || part.pofs === "CONJ" || isAbbreviation(part)) return false;
   return root === "X" || part.pofs === root;
 }
@@ -383,11 +391,15 @@ function prefixTakes(prefix: PrefixItem, r: ParseResult): boolean {
  * (word_package.adb:1207-1296): each suffix in ADDONS order, off every stem
  * the inflections leave that ends in it, with one suffix line for all of
  * them. E.g., "ludica" is ludic + a, and ludic is lud + -ic, so it reads as
- * ludus (N 2nd) made an ADJ 1 1.
+ * ludus (N 2nd) made an ADJ 1 1. When none of the stems a suffix leaves is in
+ * the dictionary, Ada tries the prefixes on them, and the first that reads is
+ * the suffix's (Apply_Prefix): asentem is a- + sen + -t-, seneo made an
+ * intensive verb.
  */
 export function trySuffixes(
   word: string,
   suffixes: readonly SuffixItem[],
+  prefixes: readonly PrefixItem[],
   inflIndex: InflectionIndex,
   dictIndex: DictionaryIndex,
   options: SweepOptions = {},
@@ -396,15 +408,60 @@ export function trySuffixes(
   const stems = [...new Set(pairs.map((p) => p.stem))];
   const results: SuffixResult[] = [];
   for (const suffix of suffixes) {
-    const readings = stems.flatMap((stem) => {
+    const cuts = stems.flatMap((stem) => {
       const base = subtractSuffix(stem, suffix);
-      return base === undefined ? [] : suffixReadings(pairs, stem, base, suffix, dictIndex);
+      return base === undefined ? [] : [{ stem, base }];
     });
-    if (readings.length > 0) {
-      results.push({ type: "suffix", addon: suffix, baseResults: listSweep(readings, options) });
+    if (cuts.length === 0) continue;
+    const read = (prefix?: PrefixItem): SuffixResult | undefined => {
+      const readings = cuts.flatMap(({ stem, base }) => {
+        const core = prefix ? subtractPrefix(base, prefix) : base;
+        return core === undefined
+          ? []
+          : suffixReadings(pairs, stem, core, suffix, dictIndex, prefix);
+      });
+      if (readings.length === 0) return undefined;
+      const baseResults = listSweep(readings, options);
+      return prefix
+        ? { type: "suffix", addon: suffix, prefix, baseResults }
+        : { type: "suffix", addon: suffix, baseResults };
+    };
+    let result: SuffixResult | undefined;
+    if (cuts.some(({ base }) => inDictionary(base, dictIndex))) {
+      result = read();
+    } else {
+      for (const prefix of prefixes) {
+        result = read(prefix);
+        if (result) break;
+      }
     }
+    if (result) results.push(result);
   }
   return results;
+}
+
+/**
+ * Whether a stem is in the dictionary, as Ada's Search_Dictionaries finds it
+ * (Pdl_Index /= 0): as a stem of any entry its Regular search finds.
+ */
+function inDictionary(stem: string, dictIndex: DictionaryIndex): boolean {
+  return lookupStems(dictIndex, stem).some((ds) => {
+    const entry = dictIndex.entries[ds.entryIndex];
+    return entry !== undefined && isRegular(entry.part);
+  });
+}
+
+/**
+ * The stem without the prefix at its start, or undefined if it does not
+ * start with it, with the prefix's connect letter after it, or is no longer
+ * than it (Ada's Subtract_Prefix, addons_package.adb:268).
+ */
+function subtractPrefix(stem: string, prefix: PrefixItem): string | undefined {
+  if (stem.length <= prefix.fix.length || !matchesPrefix(stem, prefix.fix)) return undefined;
+  const rest = stem.slice(prefix.fix.length);
+  const connect = prefix.connect.trim().toLowerCase();
+  if (connect !== "" && !rest.startsWith(connect)) return undefined;
+  return rest;
 }
 
 /**
@@ -422,13 +479,15 @@ function subtractSuffix(stem: string, suffix: SuffixItem): string | undefined {
 }
 
 /**
- * The readings of the word's `stem` as `base` + the suffix, as Ada's
- * Reduce_Stem_List matches them (word_package.adb:805-842): an entry with
- * `base` as a stem of the suffix's root and root key, read as the suffix's
- * target. The target acts as the part-entry each inflection of the stem must
- * fit, so the "ic" suffix's ADJ 1 1 takes no stray ADJ 3 6 "a" ending. No
- * suffix goes on an abbreviation, nor on a packon or a qu- pronoun, which
- * Ada's dictionary search leaves to the Qu pass: cuare is not cu + -ar-.
+ * The readings of the word's `stem` as `base` + the suffix, or as the prefix
+ * + `base` + the suffix, as Ada's Reduce_Stem_List matches them
+ * (word_package.adb:805-863): an entry with `base` as a stem of the suffix's
+ * root and root key, read as the suffix's target, which the prefix must take.
+ * The target acts as the part-entry each inflection of the stem must fit, so
+ * the "ic" suffix's ADJ 1 1 takes no stray ADJ 3 6 "a" ending. No suffix goes
+ * on an abbreviation, nor on a packon or a qu- pronoun, which Ada's dictionary
+ * search leaves to the Qu pass: cuare is not cu + -ar-. Ada shows the stem
+ * without the prefix: asentem's is sent.
  */
 function suffixReadings(
   pairs: readonly StemEndingPair[],
@@ -436,8 +495,11 @@ function suffixReadings(
   base: string,
   suffix: SuffixItem,
   dictIndex: DictionaryIndex,
+  prefix?: PrefixItem,
 ): ParseResult[] {
   const { root, rootKey, target, targetKey } = suffix.entr;
+  if (prefix && !prefixTakesPart(prefix, target)) return [];
+  const shown = prefix ? stem.slice(prefix.fix.length) : stem;
   const readings: ParseResult[] = [];
   for (const ds of lookupStems(dictIndex, base)) {
     const entry = dictIndex.entries[ds.entryIndex];
@@ -447,7 +509,7 @@ function suffixReadings(
     for (const pair of pairs) {
       if (pair.stem !== stem) continue;
       const ir = matchAndResolve(pair.ir, target, targetKey);
-      if (ir) readings.push({ stem, ir, de: entry, entryIndex: ds.entryIndex });
+      if (ir) readings.push({ stem: shown, ir, de: entry, entryIndex: ds.entryIndex });
     }
   }
   return readings;

@@ -220,7 +220,7 @@ The analysis pipeline mirrors Whitaker's original Ada implementation:
 4. **Verify** part-of-speech compatibility, declension/conjugation match, and stem key match
 5. **Deduplicate** and order the entries by dictionary line, as Ada does (or by frequency, with `entryOrder`)
 6. Read a **tickon** (*ec*, *ne*, *nescio*, *neu*, *seu*, *si*) before a qu- pronoun, as Ada's Qu pass does, whatever else reads: *siquis* is *si* + *quis*, *nequis* is also *ne* + *quis*, and *siquidam* *si* + *qui* + *-dam*. What follows a tickon is read only as a qu- pronoun or a packon
-7. If no matches, try **addon stripping** (enclitics like *-que*, *-ne*, *-ve*; prefixes; suffixes). A word that does match is still tried with *-que*, as in Ada: *atque* is also *at* + *-que*. What is left before an enclitic is read as a whole word, so it can carry a tackon of its own: *huiusmodique* is *huius* + *-modi* + *-que*
+7. If no matches, try **addon stripping** (enclitics like *-que*, *-ne*, *-ve*; prefixes; suffixes). A word that does match is still tried with *-que*, as in Ada: *atque* is also *at* + *-que*. What is left before an enclitic is read as a whole word, so it can carry a tackon of its own: *huiusmodique* is *huius* + *-modi* + *-que*. A suffix whose stem is not in the dictionary can take a prefix: *asentem* is *a-* + *sen* + *-t-*
 8. If still no matches, try **spelling tricks** (ae/e interchange, ph/f, medieval Latin variants, etc.), then **two words**
 
 Dictionary stems and inflection endings use indexed lookup structures for fast retrieval. Latin u/v and i/j equivalence is handled throughout.

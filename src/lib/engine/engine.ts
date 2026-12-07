@@ -272,7 +272,14 @@ export class WordsEngine {
     // 7. Try suffixes.
     if (noResults()) {
       addonResults.push(
-        ...trySuffixes(lowerWord, this.#suffixes, this.#inflIndex, this.#dictIndex, sweep),
+        ...trySuffixes(
+          lowerWord,
+          this.#suffixes,
+          this.#allPrefixes,
+          this.#inflIndex,
+          this.#dictIndex,
+          sweep,
+        ),
       );
     }
 

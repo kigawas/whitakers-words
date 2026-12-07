@@ -250,6 +250,10 @@ function pushAddon(
   next = NO_SET,
   compound?: CompoundResult,
 ): void {
+  // Ada's Apply_Prefix puts a suffix's prefix line before the suffix's (asentem)
+  if (ar.type === "suffix" && ar.prefix) {
+    lines.push(`${ar.prefix.fix.padEnd(STEM_DOT_WIDTH)}PREFIX`, truncateMeaning(ar.prefix.mean));
+  }
   const addonName = ar.type === "tackon" ? ar.addon.word : ar.addon.fix;
   lines.push(`${addonName.padEnd(STEM_DOT_WIDTH)}${ar.type.toUpperCase()}`);
   // Every ADDONS.LAT addon has a meaning; an adverb's "e" line after the
