@@ -62,6 +62,12 @@ export interface LastSearch {
    * searches last for qu- pronouns.
    */
   readonly readings: readonly ParseResult[];
+  /**
+   * A form's readings by the same entries. When they read the word, the fixes
+   * pass searches nothing more, and reads the word's syncope with only fixes
+   * too (parse.adb:688), so by these entries alone: destat's devistat.
+   */
+  readonly read: (form: string) => readonly ParseResult[];
 }
 
 /**
@@ -77,10 +83,10 @@ export function lastSearch(word: string, ada: AdaWord): LastSearch {
   // The fixes pass's own Qu search finds only qu- pronouns and packons
   // (Load_Pdl, word_package.adb:372-395), which match no Regular inflection
   // (Reduce_Stem_List's "<=" on a declension, inflections_package.adb:266-278)
-  const readings = runsQuSearch(word, ada.tickons)
-    ? []
-    : reduceStemList(regularPairs(word, ada.inflIndex), pass.pdl, ada.dictIndex);
-  return { found: pass.pdl.length > 0, readings };
+  const read = (form: string) =>
+    reduceStemList(regularPairs(form, ada.inflIndex), pass.pdl, ada.dictIndex);
+  const readings = runsQuSearch(word, ada.tickons) ? [] : read(word);
+  return { found: pass.pdl.length > 0, readings, read };
 }
 
 /** Ada's searches on a word, in its order, and what the last one found. */

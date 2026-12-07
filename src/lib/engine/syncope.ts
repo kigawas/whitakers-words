@@ -103,16 +103,20 @@ const SYNCOPE_RULES: SyncopeRule[] = [
 /**
  * Try syncope transformations on a word. Returns the first successful
  * syncope result: an expanded form whose last reading in Word's order is a
- * perfect-system verb (for s => vis, any expanded form that reads).
+ * perfect-system verb (for s => vis, any expanded form that reads). `read`
+ * gives a form's readings, by default from the dictionary; in Ada's fixes
+ * pass, Word gives them by the entries its last search found.
  */
 export function trySyncope(
   word: string,
   inflIndex: InflectionIndex,
   dictIndex: DictionaryIndex,
   options: SweepOptions = {},
+  read: (form: string) => readonly ParseResult[] = (form) =>
+    analyzeWord(form, inflIndex, dictIndex),
 ): SyncopeResult | null {
   for (const rule of SYNCOPE_RULES) {
-    const result = tryRule(word, rule, inflIndex, dictIndex, options);
+    const result = tryRule(word, rule, read, options);
     if (result) return result;
   }
   return null;
@@ -142,8 +146,7 @@ function expansions(word: string, rule: SyncopeRule): string[] {
 function tryRule(
   word: string,
   rule: SyncopeRule,
-  inflIndex: InflectionIndex,
-  dictIndex: DictionaryIndex,
+  read: (form: string) => readonly ParseResult[],
   options: SweepOptions,
 ): SyncopeResult | null {
   // Ada scans right to left and stops at the first expanded form that reads
@@ -153,14 +156,14 @@ function tryRule(
   // trivium's.
   const isPerfect = (r: ParseResult | undefined) => r?.ir.qual.pofs === "V" && r.ir.key === 3;
   for (const expanded of expansions(word, rule)) {
-    const results = analyzeWord(expanded, inflIndex, dictIndex);
+    const results = read(expanded);
     if (results.length === 0) continue;
     const explained = isPerfect(lastReading(results));
     if (!explained && !rule.keepsAny) return null;
     return {
       label: rule.label,
       explanation: explained ? rule.explanation : "",
-      results: listSweep(results, options),
+      results: listSweep([...results], options),
     };
   }
 

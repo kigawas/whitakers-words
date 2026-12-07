@@ -222,7 +222,7 @@ export class WordsEngine {
     const isSum = ({ ir: { qual } }: ParseResult) =>
       qual.pofs === "V" && qual.verb.con.which === 5 && qual.verb.con.var === 1;
     const sumReads = [...reading.results, ...(slur?.results ?? [])].some(isSum);
-    const syncopeResult = sumReads
+    let syncopeResult = sumReads
       ? null
       : trySyncope(lowerWord, this.#inflIndex, this.#dictIndex, sweep);
     // Syncope resets the one explanation (Xp.Yyy_Meaning, tricks.adb:78), and
@@ -283,13 +283,16 @@ export class WordsEngine {
     // found nothing, a prefix first. If it found an entry, the word is first
     // read by that search's entries, which can be another word's: abses is
     // read by absis, found for its syncope's absises. Those readings count
-    // before the sweep, so conecta, whose readings it drops, is UNKNOWN. Only
-    // if they read nothing, the suffixes come, and then the prefixes.
+    // before the sweep, so conecta, whose readings it drops, is UNKNOWN. Pass
+    // then reads the word's syncope by the same entries (parse.adb:688):
+    // destat's devistat. Only if they read nothing, the suffixes come, and
+    // then the prefixes.
     if (noResults()) {
       const last = lastSearch(lowerWord, this.#adaWord);
       if (last.readings.length > 0) {
         lastSearchReadings = last.readings;
         results = listSweep([...last.readings], sweep);
+        syncopeResult = trySyncope(lowerWord, this.#inflIndex, this.#dictIndex, sweep, last.read);
       } else {
         addonResults.push(
           ...tryFixes(

@@ -3305,6 +3305,38 @@ describe("ada-compat: a prefix and a suffix, as Ada's Apply_Suffix reads them", 
     expect(outputLines("curiossimeae")).toEqual([]);
   });
 
+  it("desteris: the last search's entries read it, and then its syncope's devisteris, by desist's length (latin-words.com)", () => {
+    expect(outputLines("desteris")).toEqual([
+      "dester.is            V      3 1 PRES ACTIVE  IND 2 S",
+      "desisto, desistere, destiti, destitus  V (3rd)   [XXXBO]",
+      "stop/cease/desist (from); give up, leave/stand off; dissociate oneself;",
+      "Syncope   s => vis",
+      "devist.eris          V      3 1 PRES PASSIVE IND 2 S",
+      "devist.eris          V      3 1 FUT  PASSIVE IND 2 S",
+      "desisto, desistere, destiti, destitus  V (3rd)   [XXXBO]",
+      "stop/cease/desist (from); give up, leave/stand off; dissociate oneself;",
+    ]);
+  });
+
+  it("destat: the sweep drops what the last search's entries read, and they read its syncope's devistat (latin-words.com)", () => {
+    expect(outputLines("destat")).toEqual([
+      "Syncope   s => vis",
+      "devist.at            V      3 1 PRES ACTIVE  SUB 3 S",
+      "desisto, desistere, destiti, destitus  V (3rd)   [XXXBO]",
+      "stop/cease/desist (from); give up, leave/stand off; dissociate oneself;",
+    ]);
+  });
+
+  it("restam: likewise its syncope's revistam, by resist's length (latin-words.com)", () => {
+    expect(outputLines("restam")).toEqual([
+      "Syncope   s => vis",
+      "revist.am            V      3 1 PRES ACTIVE  SUB 1 S",
+      "revist.am            V      3 1 FUT  ACTIVE  IND 1 S",
+      "resisto, resistere, restiti, -  V (3rd)   [XXXBX]",
+      "pause; continue; resist, oppose; reply; withstand, stand (DAT); make a stand;",
+    ]);
+  });
+
   it("comitus: comit is in the dictionary, but the last search is the slur's conmitus, so a prefix first (latin-words.com)", () => {
     expect(outputLines("comitus")).toEqual([
       "com                  PREFIX",
