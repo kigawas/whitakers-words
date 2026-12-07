@@ -670,6 +670,26 @@ describe("word output checks", () => {
     ]);
   });
 
+  it("ossequor: no slur o~ → ob, which Ada's Slur never takes, so Two words (latin-words.com)", () => {
+    expect(outputLines("ossequor")).toEqual([
+      "Two words",
+      "May be 2 words combined (os+sequor) If not obvious, probably incorrect",
+      "os                   N      3 2 NOM S N",
+      "os                   N      3 2 VOC S N",
+      "os                   N      3 2 ACC S N",
+      "os, oris  N (3rd) N   [XXXAX]",
+      "mouth, speech, expression; face; pronunciation;",
+      "os, ossis  N (3rd) N   [XXXBX]",
+      "bone; (implement, gnawed, dead); kernel (nut); heartwood (tree); stone (fruit);",
+      "os, ossuis  N (3rd) N   [XXXDX]    lesser",
+      "bones (pl.); (dead people);",
+      "sequ.or              V      3 1 PRES         IND 1 S",
+      "sequor, sequi, secutus sum  V (3rd) DEP   [XXXAO]",
+      "follow; escort/attend/accompany; aim at/reach after/strive for/make for/seek;",
+      "support/back/side with; obey, observe; pursue/chase; range/spread over; attain;",
+    ]);
+  });
+
   it("serasti, corasse: a slur's syncope shows the word's own syncope's explanation, blank as it reads nothing (latin-words.com)", () => {
     // Syncope resets the one explanation (Xp.Yyy_Meaning, tricks.adb:78),
     // and Pass runs the word's own syncope after the slur (parse.adb:658-672)
@@ -3203,6 +3223,25 @@ describe("ada-compat: a prefix and a suffix, as Ada's Apply_Suffix reads them", 
       "it.us                N      4 1 ACC P M",
       "itus, itus  N (4th) M   [XXXDX]    lesser",
       "going, gait; departure;",
+    ]);
+  });
+
+  it("accanium: no slur is tried, so the last search is its own, which finds accan, and the suffixes come first (latin-words.com)", () => {
+    expect(outputLines("accanium")).toEqual([
+      "i                    SUFFIX",
+      "makes abstract noun of the verb; place/instrument/result of verb action;",
+      "accani.um            N      2 2 NOM S N",
+      "accani.um            N      2 2 VOC S N",
+      "accani.um            N      2 2 ACC S N",
+      "accani.um            N      2 2 GEN P N                   uncommon",
+      "accano, accanere, -, -  V (3rd)   [XDXFS]    veryrare",
+      "sing to/with;",
+      "ac                   PREFIX",
+      "- to, towards, near, for, together (adeo => go to);",
+      "can.ium              N      3 3 GEN P C",
+      "canes, canis  N (3rd) C   [BAXDO]    Early  lesser",
+      "canis, canis  N (3rd) C   [XAXAO]",
+      'dog; hound; subordinate; "jackal"; dog-star/fish; lowest dice throw; clamp;',
     ]);
   });
 });

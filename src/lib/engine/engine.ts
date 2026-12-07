@@ -209,8 +209,8 @@ export class WordsEngine {
     }
 
     // 4. Slury (prefix assimilation), as Ada's Pass tries it: only for a word
-    // nothing above reads ("inpure" as impure, but not "ammoverunt" as
-    // admoverunt). Then syncope, unless a form of sum reads the word ("esse"
+    // nothing above reads ("inpure" as impure, but not "admoverunt" as
+    // ammoverunt). Then syncope, unless a form of sum reads the word ("esse"
     // is not evisse).
     const readParsed =
       reading.results.length > 0 ||

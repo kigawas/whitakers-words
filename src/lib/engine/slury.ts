@@ -2,7 +2,7 @@
 // Slury — prefix assimilation and related transformations
 //
 // Ada's TRY_SLURY handles:
-// 1. TC_Slur: bidirectional prefix assimilation (ad↔a~, in↔i~, ob↔o~, sub↔su~)
+// 1. TC_Slur: prefix assimilation (ad→a~, in→i~, ob→o~, sub→su~)
 // 2. TC_Flip: one-direction prefix replacement
 // 3. TC_Flip_Flop: bidirectional prefix replacement
 //
@@ -96,34 +96,22 @@ const SLUR_TABLE: Record<string, SluryOp[]> = {
 type SlurTrial = Pick<SluryResult, "label" | "explanation"> & { readonly form: string };
 
 /**
- * Ada's Slur procedure — bidirectional prefix assimilation.
- * Direction 1: prefix + consonant → vowel + doubled consonant
- *   "adtingo" → "attingo" (ad + t → a + tt)
- * Direction 2, only when direction 1 doesn't fit: vowel + doubled consonant
- * → prefix + consonant
- *   "ammoveo" → "admoveo" (a + mm → ad + m)
+ * Ada's Slur procedure: prefix + consonant → vowel + doubled consonant,
+ * "adtingo" → "attingo" (ad + t → a + tt). Its other direction, a + mm → ad +
+ * m, never fires: it compares the word's first Sl letters with X1's first
+ * Sl - 1 (tricks.adb:975), and Ada's "=" on arrays of different lengths is
+ * False. So ossequor is not obsequor, and is read as Two words.
  */
 function slurTrial(word: string, prefix: string): SlurTrial | undefined {
   const pl = prefix.length;
   const vowelPart = prefix.slice(0, pl - 1); // e.g., "a" for "ad", "su" for "sub"
-  if (word.length < pl + 2) return undefined;
-
   const c = word[pl];
-  if (word.startsWith(prefix) && c && !VOWELS.has(c)) {
-    return {
-      form: vowelPart + c + word.slice(pl),
-      label: `Slur ${prefix}/${vowelPart}~`,
-      explanation: `An initial '${prefix}' may be rendered by ${vowelPart}~`,
-    };
-  }
-  if (word.startsWith(vowelPart) && word[pl - 1] === c && c && !VOWELS.has(c)) {
-    return {
-      form: prefix + word.slice(pl),
-      label: `Slur ${vowelPart}~/${prefix}`,
-      explanation: `An initial '${vowelPart}~' may be rendered by ${prefix}`,
-    };
-  }
-  return undefined;
+  if (word.length < pl + 2 || !word.startsWith(prefix) || !c || VOWELS.has(c)) return undefined;
+  return {
+    form: vowelPart + c + word.slice(pl),
+    label: `Slur ${prefix}/${vowelPart}~`,
+    explanation: `An initial '${prefix}' may be rendered by ${vowelPart}~`,
+  };
 }
 
 /**

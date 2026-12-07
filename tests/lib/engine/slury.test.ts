@@ -18,11 +18,15 @@ const inflIndex = buildInflectionIndex(inflRecords);
 // trySlury: TC_Slur — prefix assimilation
 // ---------------------------------------------------------------------------
 describe("trySlury: TC_Slur prefix assimilation", () => {
-  it("ad: ammoverunt (a+mm → ad+m) finds admoveo", () => {
-    const result = trySlury("ammoverunt", inflIndex, dictIndex);
-    expect(result).not.toBeNull();
-    expect(result?.label).toContain("ad");
+  it("ad: adtingo (ad+t → a+tt) finds attingo", () => {
+    const result = trySlury("adtingo", inflIndex, dictIndex);
+    expect(result?.label).toBe("Slur ad/a~");
     expect(result?.results.length).toBeGreaterThan(0);
+  });
+
+  it("ammoverunt, ossequor: never a+mm → ad+m, as Ada's Slur compares a slice one letter short (tricks.adb:975)", () => {
+    expect(trySlury("ammoverunt", inflIndex, dictIndex)).toBeNull();
+    expect(trySlury("ossequor", inflIndex, dictIndex)).toBeNull();
   });
 
   it("in: inritata (in+r → i+rr) finds irrito", () => {
@@ -115,9 +119,9 @@ describe("slurForms: the changed words Ada's Try_Slury reads", () => {
     expect(slurForms("comitus")).toEqual(["conitus", "commitus", "conmitus"]);
   });
 
-  it("adcedo, accedo: ad + c → a + cc, and a + cc → ad + c only when the first doesn't fit", () => {
+  it("adcedo, accedo: ad + c → a + cc, but never a + cc → ad + c", () => {
     expect(slurForms("adcedo")).toEqual(["accedo"]);
-    expect(slurForms("accedo")).toEqual(["adcedo"]);
+    expect(slurForms("accedo")).toEqual([]);
   });
 
   it("a word too short, or with no table for its first letter, has none", () => {
