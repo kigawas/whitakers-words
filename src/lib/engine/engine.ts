@@ -31,7 +31,6 @@ import { buildInflectionIndex, type InflectionIndex } from "./inflection-index.j
 import { type EntryOrder, listSweep, type SweepOptions } from "./list-sweep.js";
 import { parseRomanNumeral } from "./roman-numerals.js";
 import { type SluryResult, trySlury } from "./slury.js";
-import { buildSuffixTrie, type SuffixTrieNode } from "./suffix-trie.js";
 import { type SyncopeResult, trySyncope } from "./syncope.js";
 import { applyTricks, trickAnnotation } from "./tricks.js";
 import { type TwoWordResult, tryTwoWords } from "./two-words.js";
@@ -99,7 +98,7 @@ export class WordsEngine {
   readonly #allPackons: AddonsData["packons"];
   readonly #allPrefixes: AddonsData["prefixes"];
   readonly #tickons: AddonsData["tickons"];
-  readonly #suffixTrie: SuffixTrieNode;
+  readonly #suffixes: AddonsData["suffixes"];
 
   /**
    * Ada's Trim_Output: drop archaic and uncommon inflections when the same set
@@ -141,7 +140,7 @@ export class WordsEngine {
     this.#allPackons = addons.packons;
     this.#allPrefixes = addons.prefixes;
     this.#tickons = addons.tickons;
-    this.#suffixTrie = buildSuffixTrie(addons.suffixes);
+    this.#suffixes = addons.suffixes;
   }
 
   /**
@@ -273,7 +272,7 @@ export class WordsEngine {
     // 7. Try suffixes.
     if (noResults()) {
       addonResults.push(
-        ...trySuffixes(lowerWord, this.#suffixTrie, this.#inflIndex, this.#dictIndex, sweep),
+        ...trySuffixes(lowerWord, this.#suffixes, this.#inflIndex, this.#dictIndex, sweep),
       );
     }
 

@@ -7,9 +7,7 @@ import type { DictionaryIndex } from "./dictionary-index.js";
 import { lookupStems } from "./dictionary-index.js";
 import type { InflectionIndex } from "./inflection-index.js";
 import { listSweep, type SweepOptions } from "./list-sweep.js";
-import type { SuffixTrieNode } from "./suffix-trie.js";
-import { findMatchingSuffixes } from "./suffix-trie.js";
-import type { ParseResult } from "./word-analysis.js";
+import type { ParseResult, StemEndingPair } from "./word-analysis.js";
 import { analyzeWord, matchAndResolve, runInflections } from "./word-analysis.js";
 
 // ---------------------------------------------------------------------------
@@ -382,94 +380,74 @@ function prefixTakes(prefix: PrefixItem, r: ParseResult): boolean {
 }
 
 /**
- * Try stripping suffixes from inflection-derived stems and re-analyzing.
- *
- * Unlike tackons/prefixes (which attach to the whole word), suffixes attach to
- * the STEM portion of a word. So we first split the word into stem+ending pairs
- * via runInflections, then try stripping each suffix from each stem.
- *
- * Uses a reversed-character trie for O(max_suffix_length) matching per stem
- * instead of O(suffixes) per stem.
- *
- * E.g., "ludica" → runInflections produces stem "ludic" + ending "a"
- *        → trie finds suffix "ic" at end of "ludic" → stripped stem "lud"
- *        → lookupStems("lud") finds "ludus" (N 2nd)
+ * The word's suffix readings, as Ada's Apply_Suffix reads them
+ * (word_package.adb:1207-1296): each suffix in ADDONS order, off every stem
+ * the inflections leave that ends in it, with one suffix line for all of
+ * them. E.g., "ludica" is ludic + a, and ludic is lud + -ic, so it reads as
+ * ludus (N 2nd) made an ADJ 1 1.
  */
 export function trySuffixes(
   word: string,
-  suffixTrie: SuffixTrieNode,
+  suffixes: readonly SuffixItem[],
   inflIndex: InflectionIndex,
   dictIndex: DictionaryIndex,
   options: SweepOptions = {},
-): AddonResult[] {
-  const results: AddonResult[] = [];
-
-  // Get all stem+ending pairs from inflection splitting.
-  // Group pairs by stem so we can try each unique stem against suffixes,
-  // then emit one ParseResult per inflection pair per dictionary match.
+): SuffixResult[] {
   const pairs = runInflections(word, inflIndex);
-  const pairsByStem = new Map<string, typeof pairs>();
-  for (const p of pairs) {
-    let bucket = pairsByStem.get(p.stem);
-    if (!bucket) {
-      bucket = [];
-      pairsByStem.set(p.stem, bucket);
-    }
-    bucket.push(p);
-  }
-
-  for (const [stem, stemPairs] of pairsByStem) {
-    // Use trie to find all matching suffixes in O(max_suffix_length)
-    const matches = findMatchingSuffixes(suffixTrie, stem);
-
-    for (const { suffix, strippedStem } of matches) {
-      // Check connect character
-      if (suffix.connect && suffix.connect !== " " && suffix.connect.length > 0) {
-        if (strippedStem.charAt(strippedStem.length - 1) !== suffix.connect.toLowerCase()) {
-          continue;
-        }
-      }
-
-      // The derived word inflects as the suffix's target, so the target acts
-      // as a synthesized part-entry: run each inflection pair through the same
-      // matcher the dictionary search uses. This enforces the target's POS,
-      // stem key, and declension (e.g. the "ic" suffix forms an ADJ 1 1, so a
-      // stray ADJ 3 6 "a" ending can't slip through as an accusative singular)
-      // and resolves the inflection's wildcards against the target.
-      const target = suffix.entr.target;
-      const targetKey = suffix.entr.targetKey;
-
-      // Look up the stripped stem directly in the dictionary.
-      const dictStems = lookupStems(dictIndex, strippedStem);
-      const baseResults: ParseResult[] = [];
-      for (const ds of dictStems) {
-        const entry = dictIndex.entries[ds.entryIndex];
-        if (!entry) continue;
-        // Filter by root POS
-        if (suffix.entr.root !== "X" && entry.part.pofs !== suffix.entr.root) continue;
-        // Filter by root key (0 = match any)
-        if (suffix.entr.rootKey !== 0 && suffix.entr.rootKey !== ds.stemKey) continue;
-        // Emit one result per inflection pair compatible with the target.
-        for (const pair of stemPairs) {
-          const resolvedIr = matchAndResolve(pair.ir, target, targetKey);
-          if (!resolvedIr) continue;
-          baseResults.push({
-            stem: pair.stem,
-            ir: resolvedIr,
-            de: entry,
-            entryIndex: ds.entryIndex,
-          });
-        }
-      }
-      if (baseResults.length > 0) {
-        results.push({
-          type: "suffix",
-          addon: suffix,
-          baseResults: listSweep(baseResults, options),
-        });
-      }
+  const stems = [...new Set(pairs.map((p) => p.stem))];
+  const results: SuffixResult[] = [];
+  for (const suffix of suffixes) {
+    const readings = stems.flatMap((stem) => {
+      const base = subtractSuffix(stem, suffix);
+      return base === undefined ? [] : suffixReadings(pairs, stem, base, suffix, dictIndex);
+    });
+    if (readings.length > 0) {
+      results.push({ type: "suffix", addon: suffix, baseResults: listSweep(readings, options) });
     }
   }
-
   return results;
+}
+
+/**
+ * The stem without the suffix at its end, or undefined if it does not end in
+ * it, with the suffix's connect letter before it, or is no longer than it
+ * (Ada's Subtract_Suffix, addons_package.adb:288).
+ */
+function subtractSuffix(stem: string, suffix: SuffixItem): string | undefined {
+  const fix = suffix.fix.toLowerCase();
+  if (stem.length <= fix.length || !stem.endsWith(fix)) return undefined;
+  const base = stem.slice(0, -fix.length);
+  const connect = suffix.connect.trim().toLowerCase();
+  if (connect !== "" && !base.endsWith(connect)) return undefined;
+  return base;
+}
+
+/**
+ * The readings of the word's `stem` as `base` + the suffix, as Ada's
+ * Reduce_Stem_List matches them (word_package.adb:805-842): an entry with
+ * `base` as a stem of the suffix's root and root key, read as the suffix's
+ * target. The target acts as the part-entry each inflection of the stem must
+ * fit, so the "ic" suffix's ADJ 1 1 takes no stray ADJ 3 6 "a" ending.
+ */
+function suffixReadings(
+  pairs: readonly StemEndingPair[],
+  stem: string,
+  base: string,
+  suffix: SuffixItem,
+  dictIndex: DictionaryIndex,
+): ParseResult[] {
+  const { root, rootKey, target, targetKey } = suffix.entr;
+  const readings: ParseResult[] = [];
+  for (const ds of lookupStems(dictIndex, base)) {
+    const entry = dictIndex.entries[ds.entryIndex];
+    if (!entry) continue;
+    if (root !== "X" && entry.part.pofs !== root) continue;
+    if (rootKey !== 0 && rootKey !== ds.stemKey) continue;
+    for (const pair of pairs) {
+      if (pair.stem !== stem) continue;
+      const ir = matchAndResolve(pair.ir, target, targetKey);
+      if (ir) readings.push({ stem, ir, de: entry, entryIndex: ds.entryIndex });
+    }
+  }
+  return readings;
 }
