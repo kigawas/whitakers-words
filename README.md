@@ -128,11 +128,11 @@ interface WordAnalysis {
   word: string;                                    // the input word
   results: readonly ParseResult[];                 // standard dictionary + inflection matches
   uniqueResults: readonly UniqueEntry[];           // matches from the uniques table
-  addonResults: readonly AddonResult[];            // matches after stripping prefixes/suffixes/enclitics
+  addonResults: readonly AddonResult[];            // matches after stripping prefixes/suffixes/enclitics, then adjectives read as adverbs (a shared caption on the first only)
   trickAnnotations: readonly string[];             // human-readable trick descriptions applied
   trickResults: readonly ParseResult[];            // matches after spelling transformations
-  trickSyncope: SyncopeResult | null;              // the transformed word's syncopated perfect match
-  sluryResult: SluryResult | null;                 // slurred/elided form match
+  trickSyncope: SyncopeResult | null;              // the transformed word's syncope match
+  sluryResult: SluryResult | null;                 // slurred/elided form match (its syncope shows the word's own explanation)
   syncopeResult: SyncopeResult | null;             // syncope match (s => vis keeps non-perfects, "" explanation)
   twoWordResult: TwoWordResult | null;             // compound word split (e.g., "mecum")
   romanNumeralResult: RomanNumeralResult | null;   // Roman numeral parse

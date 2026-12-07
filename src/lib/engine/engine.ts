@@ -54,12 +54,23 @@ export interface WordAnalysis {
   readonly word: string;
   readonly results: readonly ParseResult[];
   readonly uniqueResults: readonly UniqueEntry[];
+  /**
+   * Prefix, suffix, tackon and packon readings, then the adverbs Ada reads
+   * from adjectives (fixAdverb). Adverbs that share Ada's one caption carry
+   * it on the first only; the others' `mean` is "" (improse).
+   */
   readonly addonResults: readonly AddonResult[];
   readonly trickAnnotations: readonly string[];
   readonly trickResults: readonly ParseResult[];
   /** The trick's word's syncope ("elissae": elisse as elisisse) */
   readonly trickSyncope: SyncopeResult | null;
+  /**
+   * The slur's reading. Its syncope's explanation is the one Ada prints
+   * there, the word's own syncope's, which is "" when that reads nothing
+   * (serasti).
+   */
   readonly sluryResult: SluryResult | null;
+  /** The word's syncope. s => vis keeps a non-perfect, explained "" (grassimus). */
   readonly syncopeResult: SyncopeResult | null;
   readonly twoWordResult: TwoWordResult | null;
   readonly romanNumeralResult: RomanNumeralResult | null;
