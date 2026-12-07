@@ -3287,6 +3287,24 @@ describe("ada-compat: a prefix and a suffix, as Ada's Apply_Suffix reads them", 
     expect(outputLines("conecta")).toEqual([]);
   });
 
+  it("quadriiium: the last search is the Qu pass's, for qu- pronouns only, so quadriui's entries don't read it (latin-words.com)", () => {
+    expect(outputLines("quadriiium")).toEqual([
+      "quadri               PREFIX",
+      "four (numerical prefix);",
+      "i                    SUFFIX",
+      "makes abstract noun of the verb; place/instrument/result of verb action;",
+      "ii.um                N      2 2 NOM S N",
+      "ii.um                N      2 2 VOC S N",
+      "ii.um                N      2 2 ACC S N",
+      "eo, ire, ivi(ii), itus  V   [XXXAX]",
+      "go, walk; march, advance; pass; flow; pass (time); ride; sail;",
+    ]);
+  });
+
+  it("curiossimeae: the last search is the Qu pass's, so curiosissimeae's entries don't read it, and it is UNKNOWN (latin-words.com)", () => {
+    expect(outputLines("curiossimeae")).toEqual([]);
+  });
+
   it("comitus: comit is in the dictionary, but the last search is the slur's conmitus, so a prefix first (latin-words.com)", () => {
     expect(outputLines("comitus")).toEqual([
       "com                  PREFIX",

@@ -349,6 +349,23 @@ export function tryTickons(
 }
 
 /**
+ * Whether Ada's Word searches the dictionary for the word in its Qu pass
+ * (word_package.adb:1755-1845): for a word of 3 letters or more starting qu-
+ * or cu-, as it is or after a tickon, it searches for qu- pronouns and then
+ * packons; for one of 6 or more starting aliqu- or alicu-, for qu- pronouns.
+ */
+export function runsQuSearch(word: string, tickons: readonly PrefixItem[]): boolean {
+  const quWord = (w: string) => w.length >= 3 && /^(qu|cu)/.test(w);
+  if (quWord(word) || (word.length >= 6 && /^ali(qu|cu)/.test(word))) return true;
+  return tickons.some(
+    (tickon) =>
+      word.length > tickon.fix.length &&
+      matchesPrefix(word, tickon.fix) &&
+      quWord(word.slice(tickon.fix.length)),
+  );
+}
+
+/**
  * Whether the word starts with the prefix as Ada matches it. Word compares
  * the first letter as written (word_package.adb:1165), against the
  * lowercased word, so the numeral prefixes II, V and X never match.

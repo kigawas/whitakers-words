@@ -9,15 +9,17 @@
 // word's own, or a word tried on it since (word_package.adb:1332-1374). The
 // port replays those searches.
 //
-// It leaves out the searches of Word's Qu pass (Process_Qu_Pronouns and
-// Process_Packons, word_package.adb:1755-1845), which a word starting qu- or
-// cu-, after a tickon or not, or aliqu- or alicu-, runs last, in the fixes
-// pass itself.
+// Word's Qu pass (Process_Qu_Pronouns and Process_Packons,
+// word_package.adb:1755-1845) searches too, before Prune_Stems, for a word
+// starting qu- or cu-, after a tickon or not, or aliqu- or alicu-. In the
+// fixes pass, that search is the last: its entries, qu- pronouns and packons
+// only, read nothing there. Whether it found any is left out: found is still
+// the replayed search's.
 // ---------------------------------------------------------------------------
 
-import type { TackonItem } from "../types/addons.js";
+import type { PrefixItem, TackonItem } from "../types/addons.js";
 import type { InflectionRecord } from "../types/inflections.js";
-import { isRegular, subtractTackon, type WordReading } from "./addons-engine.js";
+import { isRegular, runsQuSearch, subtractTackon, type WordReading } from "./addons-engine.js";
 import { type DictionaryIndex, type DictionaryStem, lookupStems } from "./dictionary-index.js";
 import type { InflectionIndex } from "./inflection-index.js";
 import { slurForms } from "./slury.js";
@@ -37,6 +39,8 @@ export interface AdaWord {
   readonly tackons: readonly TackonItem[];
   /** -que, -ne, -ve and -est, which Enclitic tries, in ADDONS order. */
   readonly enclitics: readonly TackonItem[];
+  /** The tickons, before which Word's Qu pass reads a qu- pronoun. */
+  readonly tickons: readonly PrefixItem[];
   /** A word as Ada's Word reads it. */
   readWord(word: string): WordReading;
 }
@@ -53,7 +57,9 @@ export interface LastSearch {
    * tries before any prefix or suffix when it found one (Reduce_Stem_List,
    * word_package.adb:1361). It matches the word's stems to them by length
    * alone, so another word's entries can read it: abses is read by absis,
-   * found for its syncope's absises.
+   * found for its syncope's absises. A word the Qu pass searches for has
+   * none: quadriiium is not read by quadriui's entries, as its fixes pass
+   * searches last for qu- pronouns.
    */
   readonly readings: readonly ParseResult[];
 }
@@ -68,11 +74,13 @@ export function lastSearch(word: string, ada: AdaWord): LastSearch {
   pass.slury(word);
   pass.syncope(word);
   pass.enclitic(word);
-  const pairs = regularPairs(word, ada.inflIndex);
-  return {
-    found: pass.pdl.length > 0,
-    readings: reduceStemList(pairs, pass.pdl, ada.dictIndex),
-  };
+  // The fixes pass's own Qu search finds only qu- pronouns and packons
+  // (Load_Pdl, word_package.adb:372-395), which match no Regular inflection
+  // (Reduce_Stem_List's "<=" on a declension, inflections_package.adb:266-278)
+  const readings = runsQuSearch(word, ada.tickons)
+    ? []
+    : reduceStemList(regularPairs(word, ada.inflIndex), pass.pdl, ada.dictIndex);
+  return { found: pass.pdl.length > 0, readings };
 }
 
 /** Ada's searches on a word, in its order, and what the last one found. */

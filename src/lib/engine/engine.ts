@@ -150,6 +150,7 @@ export class WordsEngine {
       dictIndex,
       tackons: this.#wordTackons,
       enclitics: this.#enclitics,
+      tickons: this.#tickons,
       readWord: (word) => this.#readWord(word),
     };
   }
