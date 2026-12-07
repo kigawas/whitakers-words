@@ -3193,6 +3193,56 @@ describe("ada-compat: a prefix and a suffix, as Ada's Apply_Suffix reads them", 
     expect(outputLines("avria")).toEqual(auria("avri"));
   });
 
+  it("retus: the suffixes first, and no prefix after them, as the last suffix that fits a stem reads (latin-words.com)", () => {
+    expect(outputLines("retus")).toEqual([
+      "tus                  SUFFIX",
+      "-liness, makes abstract noun;",
+      "retus                N      3 1 NOM S F",
+      "retus                N      3 1 VOC S F",
+      "rea, reae  N (1st) F   [XLXAO]",
+      "reus, rei  N (2nd) M   [XLXAO]",
+      "party in law suit; plaintiff/defendant; culprit/guilty party, debtor; sinner;",
+      "tus                  SUFFIX",
+      "of _; from the _;",
+      "retus                ADV    POS",
+      "rea, reae  N (1st) F   [XLXAO]",
+      "reus, rei  N (2nd) M   [XLXAO]",
+      "party in law suit; plaintiff/defendant; culprit/guilty party, debtor; sinner;",
+      "reus, rea, reum  ADJ   [FLXEL]    Medieval  uncommon",
+      "liable to (penalty of); guilty; [mens rea => guilty mind (modern legal term)];",
+      "t                    SUFFIX",
+      "-ed, having, having a, provided with; -able;",
+      "ret.us               ADJ    1 1 NOM S M POS",
+      "rea, reae  N (1st) F   [XLXAO]",
+      "reus, rei  N (2nd) M   [XLXAO]",
+      "party in law suit; plaintiff/defendant; culprit/guilty party, debtor; sinner;",
+    ]);
+  });
+
+  it("antue: the last search is Enclitic's, of ant + -ue, which finds an entry, so the suffixes first, and -e takes the prefix an on its stem (latin-words.com)", () => {
+    expect(outputLines("antue")).toEqual([
+      "an                   PREFIX",
+      "around, round about; having two;",
+      "e                    SUFFIX",
+      "-ily; -ly;",
+      "tue                  ADV    POS",
+      "tuus, tua, tuum  ADJ   [XXXAX]",
+      "your (sing.);",
+    ]);
+  });
+
+  it("amoce: the last search is a tackon base's, amo + -ce, which finds an entry, so the suffixes first, and -e takes the prefix am on its stem (latin-words.com)", () => {
+    expect(outputLines("amoce")).toEqual([
+      "am                   PREFIX",
+      "around, round about; having two;",
+      "e                    SUFFIX",
+      "-ily; -ly;",
+      "oce                  ADV    POS",
+      "ocis, oce, ocior -or -us, ocissimus -a -um  ADJ   [XXXCO]",
+      "swift/rapid, at speed; (COMP) arriving/appearing/occurring earlier/sooner;",
+    ]);
+  });
+
   it("anores: an is in the dictionary, but the last search is its syncope's anoveres, so a prefix first (latin-words.com)", () => {
     // Ada's fixes pass skips the dictionary search and goes by the last one
     // it ran, for whichever word: here or => over's, which finds nothing
