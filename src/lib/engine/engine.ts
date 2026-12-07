@@ -11,8 +11,7 @@ import {
   type AddonResult,
   isEnclitic,
   quPackons,
-  tryPrefixes,
-  trySuffixes,
+  tryFixes,
   tryTackons,
   tryTickons,
   type WordAddon,
@@ -28,6 +27,7 @@ import {
 } from "./english-search.js";
 import { fixAdverb } from "./fix-adverb.js";
 import { buildInflectionIndex, type InflectionIndex } from "./inflection-index.js";
+import { type AdaWord, lastSearchFinds } from "./last-search.js";
 import { type EntryOrder, listSweep, type SweepOptions } from "./list-sweep.js";
 import { parseRomanNumeral } from "./roman-numerals.js";
 import { type SluryResult, trySlury } from "./slury.js";
@@ -99,6 +99,8 @@ export class WordsEngine {
   readonly #allPrefixes: AddonsData["prefixes"];
   readonly #tickons: AddonsData["tickons"];
   readonly #suffixes: AddonsData["suffixes"];
+  /** What the replay of Ada's searches needs (lastSearchFinds). */
+  readonly #adaWord: AdaWord;
 
   /**
    * Ada's Trim_Output: drop archaic and uncommon inflections when the same set
@@ -143,6 +145,13 @@ export class WordsEngine {
     this.#allPrefixes = addons.prefixes;
     this.#tickons = addons.tickons;
     this.#suffixes = addons.suffixes;
+    this.#adaWord = {
+      inflIndex,
+      dictIndex,
+      tackons: this.#wordTackons,
+      enclitics: this.#enclitics,
+      readWord: (word) => this.#readWord(word),
+    };
   }
 
   /**
@@ -264,28 +273,25 @@ export class WordsEngine {
     // still runs after it (tricks.adb:757-768): promiset, atuis.
     let trickStopsTwoWords = false;
 
-    // 6. Try prefixes — Ada tries prefix stripping before suffixes.
+    // 6. The prefixes and suffixes, as Ada's Prune_Stems tries them: a prefix
+    // first, unless Ada's last dictionary search found an entry, when the
+    // suffixes come first. That search is the word's own (auria), or a word
+    // tried on it since (anores' syncope, anoveres).
     if (noResults()) {
       addonResults.push(
-        ...tryPrefixes(lowerWord, this.#allPrefixes, this.#inflIndex, this.#dictIndex, sweep),
-      );
-    }
-
-    // 7. Try suffixes.
-    if (noResults()) {
-      addonResults.push(
-        ...trySuffixes(
+        ...tryFixes(
           lowerWord,
-          this.#suffixes,
           this.#allPrefixes,
+          this.#suffixes,
           this.#inflIndex,
           this.#dictIndex,
+          lastSearchFinds(lowerWord, this.#adaWord),
           sweep,
         ),
       );
     }
 
-    // 8. If no results, try tricks (spelling variations). Ada tries them
+    // 7. If no results, try tricks (spelling variations). Ada tries them
     // after Pass, whose fixes read the prefixes and suffixes (parse.adb:684,
     // 896): "lethalis" is lethum + -al, not letalis by h/. Ada's Tword
     // (tricks.adb:268) reads each changed word and then its syncope, and the
@@ -316,19 +322,19 @@ export class WordsEngine {
       addonResults.sort((a, b) => freqOf(a) - freqOf(b));
     }
 
-    // 9. Two-word splitting — last resort fallback.
+    // 8. Two-word splitting — last resort fallback.
     let twoWordResult: TwoWordResult | null = null;
     if (noResults(trickStopsTwoWords)) {
       twoWordResult = tryTwoWords(lowerWord, (w) => this.#readWord(w), sweep);
     }
 
-    // 10. Compound verbs — PPL + sum/esse/fuisse. Only the participles that
+    // 9. Compound verbs — PPL + sum/esse/fuisse. Only the participles that
     // go with the next word stay (Ada's Do_Clear_Pas_Nom_Ppl, Do_Clear_Pas_Ppl).
     const compound = tryCompound(results, nextWord);
     if (compound) results = [...compound.results];
     const compoundResults = compound ? [compound.compound] : [];
 
-    // 11. Adjectives read as adverbs (Ada's Fix_Adverb), after all else.
+    // 10. Adjectives read as adverbs (Ada's Fix_Adverb), after all else.
     addonResults.push(
       ...fixAdverb({
         results,

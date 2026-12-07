@@ -3107,4 +3107,74 @@ describe("ada-compat: a prefix and a suffix, as Ada's Apply_Suffix reads them", 
       "sexual activity/appetite/intercourse; [~ tali => best dice throw];",
     ]);
   });
+
+  it("auria, avria: aur is in the dictionary, so the suffixes first, then auri- (latin-words.com)", () => {
+    // Prune_Stems tries the suffixes before the prefixes when Ada's last
+    // dictionary search found an entry, and the prefixes too when the last
+    // suffix that fits a stem reads nothing. No slur, syncope, tackon or
+    // enclitic fits auria, so that search is its own, which finds aur
+    const auria = (stem: string) => [
+      "i                    SUFFIX",
+      "art or craft done by the person (abstract noun of person); office of, -ship;",
+      `${stem}.a               N      1 1 NOM S F`,
+      `${stem}.a               N      1 1 VOC S F`,
+      `${stem}.a               N      1 1 ABL S F`,
+      "aura, aurae  N (1st) F   [XXXBO]",
+      "breeze, breath (of air), wind; gleam; odor, stench; vapor; air (pl.), heaven;",
+      "aurum, auri  N (2nd) N   [XXXAO]",
+      "gold (metal/color), gold money, riches;",
+      "auris, auris  N (3rd) F   [XXXAO]",
+      'ear; hearing; a discriminating sense of hearing, "ear" (for); pin on plow;',
+      "i                    SUFFIX",
+      "makes abstract noun of the verb; place/instrument/result of verb action;",
+      `${stem}.a               N      2 2 NOM P N`,
+      `${stem}.a               N      2 2 VOC P N`,
+      `${stem}.a               N      2 2 ACC P N`,
+      "auro, aurare, auravi, auratus  V (1st) TRANS   [XXXEO]    uncommon",
+      "gild, overlay with gold;",
+      "auri                 PREFIX",
+      "golden, gold-; of gold, gold-colored;",
+      "a                    PREP   ABL",
+      "a  PREP  ABL   [XXXAO]",
+      "by (agent), from (departure, cause, remote origin/time); after (reference);",
+      "a                    PREP   ACC",
+      "a  PREP  ACC   [XXXCO]",
+      "ante, abb. a.; [in calendar expression a. d. = ante diem => before the day];",
+    ];
+    expect(outputLines("auria")).toEqual(auria("auri"));
+    expect(outputLines("avria")).toEqual(auria("avri"));
+  });
+
+  it("anores: an is in the dictionary, but the last search is its syncope's anoveres, so a prefix first (latin-words.com)", () => {
+    // Ada's fixes pass skips the dictionary search and goes by the last one
+    // it ran, for whichever word: here or => over's, which finds nothing
+    expect(outputLines("anores")).toEqual([
+      "an                   PREFIX",
+      "around, round about; having two;",
+      "or.es                V      1 1 PRES ACTIVE  SUB 2 S",
+      "oro, orare, oravi, oratus  V (1st)   [XXXAX]",
+      "beg, ask for, pray; beseech, plead, entreat; worship, adore;",
+      "or.es                V      3 1 FUT  ACTIVE  IND 2 S",
+      "oro, orere, -, -  V (3rd)   [EXXEX]    Later  uncommon",
+      "burn;",
+    ]);
+  });
+
+  it("comitus: comit is in the dictionary, but the last search is the slur's conmitus, so a prefix first (latin-words.com)", () => {
+    expect(outputLines("comitus")).toEqual([
+      "com                  PREFIX",
+      "- together, completely, forcibly, strongly;",
+      "it.us                VPAR   6 1 NOM S M PERF PASSIVE PPL",
+      "eo, ire, ivi(ii), itus  V   [XXXAX]",
+      "go, walk; march, advance; pass; flow; pass (time); ride; sail;",
+      "it.us                N      4 1 NOM S M",
+      "it.us                N      4 1 VOC S M",
+      "it.us                N      4 1 GEN S M",
+      "it.us                N      4 1 NOM P M",
+      "it.us                N      4 1 VOC P M",
+      "it.us                N      4 1 ACC P M",
+      "itus, itus  N (4th) M   [XXXDX]    lesser",
+      "going, gait; departure;",
+    ]);
+  });
 });

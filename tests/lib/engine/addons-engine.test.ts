@@ -252,7 +252,7 @@ describe("tryPrefixes", () => {
 
 describe("trySuffixes", () => {
   it("strips suffix and filters by root POS", () => {
-    const results = trySuffixes(
+    const { results } = trySuffixes(
       "regalis",
       addonsData.suffixes,
       addonsData.prefixes,
@@ -263,7 +263,7 @@ describe("trySuffixes", () => {
   });
 
   it("returns empty for nonsense word", () => {
-    const results = trySuffixes(
+    const { results } = trySuffixes(
       "xz",
       addonsData.suffixes,
       addonsData.prefixes,

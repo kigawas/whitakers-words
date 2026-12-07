@@ -72,7 +72,7 @@ export type WordAddon = TackonResult | PrefixResult;
  * The word without the tackon at its end, or undefined if it does not end in
  * it. Like Ada's Subtract_Tackon, u/v and i/j are alike: "quiuis" ends in "vis".
  */
-function subtractTackon(word: string, tack: string): string | undefined {
+export function subtractTackon(word: string, tack: string): string | undefined {
   if (word.length <= tack.length) return undefined;
   const base = word.slice(0, word.length - tack.length);
   return equStr(word.slice(base.length), tack) ? base : undefined;
@@ -403,10 +403,11 @@ export function trySuffixes(
   inflIndex: InflectionIndex,
   dictIndex: DictionaryIndex,
   options: SweepOptions = {},
-): SuffixResult[] {
+): SuffixReadings {
   const pairs = runInflections(word, inflIndex);
   const stems = [...new Set(pairs.map((p) => p.stem))];
   const results: SuffixResult[] = [];
+  let lastRead = false;
   for (const suffix of suffixes) {
     const cuts = stems.flatMap((stem) => {
       const base = subtractSuffix(stem, suffix);
@@ -435,9 +436,45 @@ export function trySuffixes(
         if (result) break;
       }
     }
+    lastRead = result !== undefined;
     if (result) results.push(result);
   }
-  return results;
+  return { results, lastRead };
+}
+
+/** A word's suffix readings, and whether the last suffix that fits one of its stems reads it. */
+export interface SuffixReadings {
+  readonly results: readonly SuffixResult[];
+  /** Ada's Sxx after Apply_Suffix, which decides whether Prune_Stems tries the prefixes next. */
+  readonly lastRead: boolean;
+}
+
+/**
+ * The word's prefix and suffix readings, as Ada's Prune_Stems tries them for
+ * a word nothing else reads (word_package.adb:1332-1374). When Ada's last
+ * dictionary search found nothing (lastSearchFinds), the first prefix that
+ * reads the word, or failing that the suffixes. When it found an entry, the
+ * suffixes, then the prefixes too unless the last suffix that fits a stem
+ * reads: auria's search finds aurum's stem aur, so auria is auri.a by two -i-
+ * suffixes, then auri- + a.
+ */
+export function tryFixes(
+  word: string,
+  prefixes: readonly PrefixItem[],
+  suffixes: readonly SuffixItem[],
+  inflIndex: InflectionIndex,
+  dictIndex: DictionaryIndex,
+  lastSearchFound: boolean,
+  options: SweepOptions = {},
+): AddonResult[] {
+  const readPrefix = () => tryPrefixes(word, prefixes, inflIndex, dictIndex, options);
+  const readSuffixes = () => trySuffixes(word, suffixes, prefixes, inflIndex, dictIndex, options);
+  if (!lastSearchFound) {
+    const prefixed = readPrefix();
+    return prefixed.length > 0 ? prefixed : [...readSuffixes().results];
+  }
+  const { results, lastRead } = readSuffixes();
+  return lastRead ? [...results] : [...results, ...readPrefix()];
 }
 
 /**
@@ -526,7 +563,7 @@ function suffixReadings(
  * Whether Ada's Regular dictionary search finds an entry: any but a packon
  * or a qu- pronoun, which it leaves to the Qu pass (word_package.adb:374-381).
  */
-function isRegular(part: PartEntry): boolean {
+export function isRegular(part: PartEntry): boolean {
   return part.pofs !== "PACK" && !(part.pofs === "PRON" && part.pron.decl.which === 1);
 }
 
