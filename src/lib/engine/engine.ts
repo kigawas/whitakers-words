@@ -108,7 +108,9 @@ export class WordsEngine {
 
   /**
    * The order of a word's entries: "dictionary", Ada's, by dictionary line
-   * (the default), or "frequency", the most common entry first.
+   * (the default), or "frequency", the most common entry first. In
+   * "frequency" order, a word's prefix, suffix and tackon blocks also go most
+   * common first; Ada prints them in the order it finds them.
    */
   entryOrder: EntryOrder = "dictionary";
 
@@ -303,10 +305,10 @@ export class WordsEngine {
       }
     }
 
-    // Sort addon results so more common words appear first.
-    // Each addon's baseResults are already sorted by listSweep; this sorts
-    // the addon blocks themselves by their best-frequency word.
-    if (addonResults.length > 1) {
+    // Ada prints the addon blocks in the order it finds them: the suffixes in
+    // ADDONS order (simulutos: -ut-, then sim- + -t-). In "frequency" order
+    // the block whose first reading is most common comes first.
+    if (this.entryOrder === "frequency" && addonResults.length > 1) {
       const freqOf = (r: AddonResult) => {
         const first = r.baseResults[0];
         return first ? (FREQ_ORDER[first.de.tran.freq] ?? 10) : 99;

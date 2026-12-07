@@ -3027,6 +3027,23 @@ describe("ada-compat: a prefix and a suffix, as Ada's Apply_Suffix reads them", 
     ]);
   });
 
+  it("simulutos: the suffixes in ADDONS order, not by their entries' frequency (latin-words.com)", () => {
+    expect(outputLines("simulutos")).toEqual([
+      "ut                   SUFFIX",
+      "-ed, having, having a, provided with; -able;",
+      "simulut.os           ADJ    1 1 ACC P M POS",
+      "simula, simulae  N (1st) F   [XAQFO]    veryrare",
+      "normal flour produced from triticum; finest wheat flour (L+S);",
+      "sim                  PREFIX",
+      "one (numerical prefix), single, simple;",
+      "t                    SUFFIX",
+      "-ed, having, having a, provided with; -able;",
+      "ulut.os              ADJ    1 1 ACC P M POS",
+      "ulva, ulvae  N (1st) F   [XAXCO]",
+      "sedge; (collective term) various grass/rush-like aquatic plants;",
+    ]);
+  });
+
   it("conveneree: con- on the stem -e- leaves, so not Two words (latin-words.com)", () => {
     // Ada's Fix_Adverb then prints the con line again before each adverb,
     // which the port doesn't yet
