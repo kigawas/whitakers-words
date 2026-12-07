@@ -3337,6 +3337,26 @@ describe("ada-compat: a prefix and a suffix, as Ada's Apply_Suffix reads them", 
     ]);
   });
 
+  it("destatur: the last search's entries don't read it, so the fixes do, and its syncope's devistatur is not read by those entries (latin-words.com)", () => {
+    expect(outputLines("destatur")).toEqual([
+      "de                   PREFIX",
+      "- down, off, away, from; not; removal, reversal; utterly/completely (intensive)",
+      "st.atur              V      1 1 PRES PASSIVE IND 3 S",
+      "sto, stare, steti, status  V (1st)   [XXXAX]",
+      "stand, stand still, stand firm; remain, rest;",
+    ]);
+  });
+
+  it("hasum: nor havisum when nothing reads it, so the trick h/ (latin-words.com)", () => {
+    expect(outputLines("hasum")).toEqual([
+      "Word mod h/",
+      "An internal 'h' might be rendered by ''",
+      "as.um                N      1 1 GEN P F                   uncommon",
+      "asa, asae  N (1st) F   [XXXEO]    uncommon",
+      "altar, structure for sacrifice, pyre; sanctuary; home; refuge, shelter;",
+    ]);
+  });
+
   it("comitus: comit is in the dictionary, but the last search is the slur's conmitus, so a prefix first (latin-words.com)", () => {
     expect(outputLines("comitus")).toEqual([
       "com                  PREFIX",
