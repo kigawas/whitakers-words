@@ -1,15 +1,13 @@
 import type { UniqueEntry } from "../parsers/uniques.js";
-import { equStr } from "../support/latin-string.js";
 import type { PrefixItem, SuffixItem, TackonItem } from "../types/addons.js";
+import type { PartEntry } from "../types/dictionary.js";
 import type { QualityRecord } from "../types/inflections.js";
 import { matchesDecn } from "../types/matching.js";
 import type { DictionaryIndex } from "./dictionary-index.js";
 import { lookupStems } from "./dictionary-index.js";
 import type { InflectionIndex } from "./inflection-index.js";
 import { listSweep, type SweepOptions } from "./list-sweep.js";
-import type { SuffixTrieNode } from "./suffix-trie.js";
-import { findMatchingSuffixes } from "./suffix-trie.js";
-import type { ParseResult } from "./word-analysis.js";
+import type { ParseResult, StemEndingPair } from "./word-analysis.js";
 import { analyzeWord, matchAndResolve, runInflections } from "./word-analysis.js";
 
 // ---------------------------------------------------------------------------
@@ -25,10 +23,10 @@ export interface TackonResult {
   /** Unique readings of the base: "cetteque" = cette + -que. */
   readonly baseUniques?: readonly UniqueEntry[];
   /**
-   * Packon and tackon readings of the base: "quocumque" = quo + cum + -que,
-   * "huiusmodique" = huius + modi + -que.
+   * Tickon, packon and tackon readings of the base: "quocumque" = quo + cum +
+   * -que, "huiusmodique" = huius + modi + -que.
    */
-  readonly baseAddons?: readonly TackonResult[];
+  readonly baseAddons?: readonly WordAddon[];
   /**
    * Under an enclitic, the whole word's uniques and packons, which Ada's
    * Enclitic reads again after the base: "quocumque" prints its cumque packon
@@ -40,27 +38,45 @@ export interface TackonResult {
 /** A word read with only fixes: its uniques and packons, or its tackon readings. */
 export type Rereading = Pick<WordReading, "uniques" | "addons">;
 
-export type AddonResult =
-  | TackonResult
-  | {
-      readonly type: "prefix";
-      readonly addon: PrefixItem;
-      readonly baseResults: readonly ParseResult[];
-    }
-  | {
-      readonly type: "suffix";
-      readonly addon: SuffixItem;
-      readonly baseResults: readonly ParseResult[];
-    };
+/** A prefix reading: the prefix, then the readings of the word without it. */
+export interface PrefixResult {
+  readonly type: "prefix";
+  readonly addon: PrefixItem;
+  readonly baseResults: readonly ParseResult[];
+  /** A tickon's packon readings: "siquidam" = si + qui + -dam. */
+  readonly baseAddons?: readonly TackonResult[];
+}
+
+/** A suffix reading: the suffix, then the readings of the stem without it. */
+export interface SuffixResult {
+  readonly type: "suffix";
+  readonly addon: SuffixItem;
+  /**
+   * The prefix off the stem the suffix leaves, when that stem is not in the
+   * dictionary: "asentem" = a- + sen + -t-. Ada prints its line first.
+   */
+  readonly prefix?: PrefixItem;
+  readonly baseResults: readonly ParseResult[];
+}
+
+export type AddonResult = TackonResult | PrefixResult | SuffixResult;
+
+/**
+ * An addon that Ada's Word reads as part of the word: a tickon (a PREFIX of
+ * root PACK, before a qu- pronoun), a packon or a tackon.
+ */
+export type WordAddon = TackonResult | PrefixResult;
 
 /**
  * The word without the tackon at its end, or undefined if it does not end in
- * it. Like Ada's Subtract_Tackon, u/v and i/j are alike: "quiuis" ends in "vis".
+ * it. Ada's Subtract_Tackon compares the end with the Equ in addons_package
+ * (addons_package.adb:27-49, 258), with u and v alike but not i and j:
+ * "quiuis" ends in "vis", "quispjam" not in "piam".
  */
-function subtractTackon(word: string, tack: string): string | undefined {
+export function subtractTackon(word: string, tack: string): string | undefined {
   if (word.length <= tack.length) return undefined;
   const base = word.slice(0, word.length - tack.length);
-  return equStr(word.slice(base.length), tack) ? base : undefined;
+  return uvFold(word.slice(base.length)) === uvFold(tack) ? base : undefined;
 }
 
 /**
@@ -132,13 +148,14 @@ export function tryPackons(
 
 /**
  * A word as Ada's Word reads it (words_engine-word_package.adb), which is how
- * a tackon's base is read too: its dictionary readings, uniques and packons,
- * or when none of those parse, its tackon readings. Results are unswept.
+ * a tackon's base is read too: its dictionary readings, uniques and its
+ * tickon or packons, or when none of those parse, its tackon readings.
+ * Results are unswept.
  */
 export interface WordReading {
   readonly results: readonly ParseResult[];
   readonly uniques: readonly UniqueEntry[];
-  readonly addons: readonly TackonResult[];
+  readonly addons: readonly WordAddon[];
 }
 
 /**
@@ -175,7 +192,7 @@ function sweep(reading: WordReading): WordReading {
   for (const addon of reading.addons) {
     const inner = sweep({
       results: addon.baseResults,
-      uniques: addon.baseUniques ?? [],
+      uniques: addon.type === "tackon" ? (addon.baseUniques ?? []) : [],
       addons: addon.baseAddons ?? [],
     });
     results.push(...inner.results);
@@ -247,8 +264,8 @@ export function tryTackons(
  *
  * Like Ada's Apply_Prefix (word_package.adb:1199), it accepts only the first
  * prefix, in ADDONS order, that reads the word: ambibat is amb + ibat, not
- * also am + bibat. The PACK prefixes (Ada's tickons, which it tries in
- * another pass, only before a qu- or cu- word) are still tried after it.
+ * also am + bibat. The PACK prefixes are Ada's tickons, which Word reads
+ * (tryTickons), not these.
  */
 export function tryPrefixes(
   word: string,
@@ -259,15 +276,12 @@ export function tryPrefixes(
 ): AddonResult[] {
   const results: AddonResult[] = [];
   for (const prefix of prefixes) {
-    if (results.length > 0 && prefix.entr.root !== "PACK") continue;
+    if (results.length > 0) break;
     const fix = prefix.fix;
     if (word.length <= fix.length) continue;
 
     if (matchesPrefix(word, fix)) {
       const rest = word.slice(fix.length);
-      // Ada reads a PACK prefix (a tickon) only before a qu- or cu- word of
-      // three letters or more (word_package.adb:1789-1791): not si + vae.
-      if (prefix.entr.root === "PACK" && !(rest.length >= 3 && /^(qu|cu)/.test(rest))) continue;
       // Check connect character
       if (prefix.connect && prefix.connect !== " " && prefix.connect.length > 0) {
         if (rest.length > 0 && rest.charAt(0) === prefix.connect.toLowerCase()) {
@@ -300,6 +314,58 @@ export function tryPrefixes(
 }
 
 /**
+ * A word's tickon reading, as Ada's Qu pass reads it, in Word, after the
+ * uniques and before the dictionary (word_package.adb:1755-1840). A tickon is
+ * a PREFIX of root PACK: ec, ne, nescio, neu, seu, si. It counts only before a
+ * qu- or cu- word of three letters or more, and the rest is read only as a
+ * qu- pronoun (Process_Qu_Pronouns, which searches Qu_Pron_Only) or, failing
+ * that, as a packon: siquis is si + quis, but not si + queo's quis, and
+ * siquidam si + qui + -dam. The first tickon that reads is the word's.
+ */
+export function tryTickons(
+  word: string,
+  tickons: readonly PrefixItem[],
+  packons: readonly TackonItem[],
+  inflIndex: InflectionIndex,
+  dictIndex: DictionaryIndex,
+  options: SweepOptions = {},
+): PrefixResult | undefined {
+  const isQuPronoun = (r: ParseResult) =>
+    r.de.part.pofs === "PRON" && r.de.part.pron.decl.which === 1;
+  for (const tickon of tickons) {
+    if (word.length <= tickon.fix.length || !matchesPrefix(word, tickon.fix)) continue;
+    const rest = word.slice(tickon.fix.length);
+    if (rest.length < 3 || !/^(qu|cu)/.test(rest)) continue;
+    const pronouns = analyzeWord(rest, inflIndex, dictIndex).filter(isQuPronoun);
+    if (pronouns.length > 0) {
+      return { type: "prefix", addon: tickon, baseResults: listSweep(pronouns, options) };
+    }
+    const baseAddons = tryPackons(rest, packons, inflIndex, dictIndex, options);
+    if (baseAddons.length > 0) {
+      return { type: "prefix", addon: tickon, baseResults: [], baseAddons };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Whether Ada's Word searches the dictionary for the word in its Qu pass
+ * (word_package.adb:1755-1845): for a word of 3 letters or more starting qu-
+ * or cu-, as it is or after a tickon, it searches for qu- pronouns and then
+ * packons; for one of 6 or more starting aliqu- or alicu-, for qu- pronouns.
+ */
+export function runsQuSearch(word: string, tickons: readonly PrefixItem[]): boolean {
+  const quWord = (w: string) => w.length >= 3 && /^(qu|cu)/.test(w);
+  if (quWord(word) || (word.length >= 6 && /^ali(qu|cu)/.test(word))) return true;
+  return tickons.some(
+    (tickon) =>
+      word.length > tickon.fix.length &&
+      matchesPrefix(word, tickon.fix) &&
+      quWord(word.slice(tickon.fix.length)),
+  );
+}
+
+/**
  * Whether the word starts with the prefix as Ada matches it. Word compares
  * the first letter as written (word_package.adb:1165), against the
  * lowercased word, so the numeral prefixes II, V and X never match.
@@ -322,112 +388,207 @@ function matchesPrefix(word: string, fix: string): boolean {
  * Whether a prefix can attach to a reading, as in Ada's Reduce_Stem_List
  * (word_package.adb:844-863): never to an abbreviation, INTERJ or CONJ, and
  * only to an entry of the prefix's root, unless the root is X. So e (V) takes
- * no noun (echus is not e + chus), and per (ADJ) no verb. A PACK prefix (si,
- * ec, nescio) is one of Ada's tickons, which it applies to qu- pronouns in
- * another pass, so it keeps every reading. Ada takes the prefix off a stem,
- * and only off one longer than it (Subtract_Prefix, addons_package.adb:276),
- * so a reading with no stem left is never a prefix's: aerat is not a- + .erat.
+ * no noun (echus is not e + chus), and per (ADJ) no verb. Ada takes the
+ * prefix off a stem, and only off one longer than it (Subtract_Prefix,
+ * addons_package.adb:276), so a reading with no stem left is never a
+ * prefix's: aerat is not a- + .erat.
  */
 function prefixTakes(prefix: PrefixItem, r: ParseResult): boolean {
-  if (r.stem === "") return false;
+  return r.stem !== "" && prefixTakesPart(prefix, r.de.part);
+}
+
+/** Whether a prefix can attach to an entry of this part: an entry's own, or a suffix's target. */
+function prefixTakesPart(prefix: PrefixItem, part: PartEntry): boolean {
   const { root } = prefix.entr;
-  if (root === "PACK") return true;
-  const part = r.de.part;
-  if (part.pofs === "INTERJ" || part.pofs === "CONJ") return false;
-  if (part.pofs === "N" && part.n.decl.which === 9 && part.n.decl.var === 8) return false;
-  if (part.pofs === "ADJ" && part.adj.decl.which === 9 && part.adj.decl.var === 8) return false;
+  if (part.pofs === "INTERJ" || part.pofs === "CONJ" || isAbbreviation(part)) return false;
   return root === "X" || part.pofs === root;
 }
 
 /**
- * Try stripping suffixes from inflection-derived stems and re-analyzing.
- *
- * Unlike tackons/prefixes (which attach to the whole word), suffixes attach to
- * the STEM portion of a word. So we first split the word into stem+ending pairs
- * via runInflections, then try stripping each suffix from each stem.
- *
- * Uses a reversed-character trie for O(max_suffix_length) matching per stem
- * instead of O(suffixes) per stem.
- *
- * E.g., "ludica" → runInflections produces stem "ludic" + ending "a"
- *        → trie finds suffix "ic" at end of "ludic" → stripped stem "lud"
- *        → lookupStems("lud") finds "ludus" (N 2nd)
+ * The word's suffix readings, as Ada's Apply_Suffix reads them
+ * (word_package.adb:1207-1296): each suffix in ADDONS order, off every stem
+ * the inflections leave that ends in it, with one suffix line for all of
+ * them. E.g., "ludica" is ludic + a, and ludic is lud + -ic, so it reads as
+ * ludus (N 2nd) made an ADJ 1 1. When none of the stems a suffix leaves is in
+ * the dictionary, Ada tries the prefixes on them, and the first that reads is
+ * the suffix's (Apply_Prefix): asentem is a- + sen + -t-, seneo made an
+ * intensive verb.
  */
 export function trySuffixes(
   word: string,
-  suffixTrie: SuffixTrieNode,
+  suffixes: readonly SuffixItem[],
+  prefixes: readonly PrefixItem[],
   inflIndex: InflectionIndex,
   dictIndex: DictionaryIndex,
   options: SweepOptions = {},
-): AddonResult[] {
-  const results: AddonResult[] = [];
-
-  // Get all stem+ending pairs from inflection splitting.
-  // Group pairs by stem so we can try each unique stem against suffixes,
-  // then emit one ParseResult per inflection pair per dictionary match.
+): SuffixReadings {
   const pairs = runInflections(word, inflIndex);
-  const pairsByStem = new Map<string, typeof pairs>();
-  for (const p of pairs) {
-    let bucket = pairsByStem.get(p.stem);
-    if (!bucket) {
-      bucket = [];
-      pairsByStem.set(p.stem, bucket);
-    }
-    bucket.push(p);
-  }
-
-  for (const [stem, stemPairs] of pairsByStem) {
-    // Use trie to find all matching suffixes in O(max_suffix_length)
-    const matches = findMatchingSuffixes(suffixTrie, stem);
-
-    for (const { suffix, strippedStem } of matches) {
-      // Check connect character
-      if (suffix.connect && suffix.connect !== " " && suffix.connect.length > 0) {
-        if (strippedStem.charAt(strippedStem.length - 1) !== suffix.connect.toLowerCase()) {
-          continue;
-        }
-      }
-
-      // The derived word inflects as the suffix's target, so the target acts
-      // as a synthesized part-entry: run each inflection pair through the same
-      // matcher the dictionary search uses. This enforces the target's POS,
-      // stem key, and declension (e.g. the "ic" suffix forms an ADJ 1 1, so a
-      // stray ADJ 3 6 "a" ending can't slip through as an accusative singular)
-      // and resolves the inflection's wildcards against the target.
-      const target = suffix.entr.target;
-      const targetKey = suffix.entr.targetKey;
-
-      // Look up the stripped stem directly in the dictionary.
-      const dictStems = lookupStems(dictIndex, strippedStem);
-      const baseResults: ParseResult[] = [];
-      for (const ds of dictStems) {
-        const entry = dictIndex.entries[ds.entryIndex];
-        if (!entry) continue;
-        // Filter by root POS
-        if (suffix.entr.root !== "X" && entry.part.pofs !== suffix.entr.root) continue;
-        // Filter by root key (0 = match any)
-        if (suffix.entr.rootKey !== 0 && suffix.entr.rootKey !== ds.stemKey) continue;
-        // Emit one result per inflection pair compatible with the target.
-        for (const pair of stemPairs) {
-          const resolvedIr = matchAndResolve(pair.ir, target, targetKey);
-          if (!resolvedIr) continue;
-          baseResults.push({
-            stem: pair.stem,
-            ir: resolvedIr,
-            de: entry,
-            entryIndex: ds.entryIndex,
-          });
-        }
-      }
-      if (baseResults.length > 0) {
-        results.push({
-          type: "suffix",
-          addon: suffix,
-          baseResults: listSweep(baseResults, options),
-        });
+  const stems = [...new Set(pairs.map((p) => p.stem))];
+  const results: SuffixResult[] = [];
+  let lastRead = false;
+  for (const suffix of suffixes) {
+    const cuts = stems.flatMap((stem) => {
+      const base = subtractSuffix(stem, suffix);
+      return base === undefined ? [] : [{ stem, base }];
+    });
+    if (cuts.length === 0) continue;
+    const read = (prefix?: PrefixItem): SuffixResult | undefined => {
+      const readings = cuts.flatMap(({ stem, base }) => {
+        const core = prefix ? subtractPrefix(base, prefix) : base;
+        return core === undefined
+          ? []
+          : suffixReadings(pairs, stem, core, suffix, dictIndex, prefix);
+      });
+      if (readings.length === 0) return undefined;
+      const baseResults = listSweep(readings, options);
+      return prefix
+        ? { type: "suffix", addon: suffix, prefix, baseResults }
+        : { type: "suffix", addon: suffix, baseResults };
+    };
+    let result: SuffixResult | undefined;
+    if (cuts.some(({ base }) => inDictionary(base, dictIndex))) {
+      result = read();
+    } else {
+      for (const prefix of prefixes) {
+        result = read(prefix);
+        if (result) break;
       }
     }
+    lastRead = result !== undefined;
+    if (result) results.push(result);
   }
+  return { results, lastRead };
+}
 
-  return results;
+/** A word's suffix readings, and whether the last suffix that fits one of its stems reads it. */
+export interface SuffixReadings {
+  readonly results: readonly SuffixResult[];
+  /** Ada's Sxx after Apply_Suffix, which decides whether Prune_Stems tries the prefixes next. */
+  readonly lastRead: boolean;
+}
+
+/**
+ * The word's prefix and suffix readings, as Ada's Prune_Stems tries them for
+ * a word nothing else reads (word_package.adb:1332-1374). When Ada's last
+ * dictionary search found nothing (lastSearch), the first prefix that reads
+ * the word, or failing that the suffixes. When it found an entry, and its
+ * entries don't read the word, the suffixes, then the prefixes too unless the
+ * last suffix that fits a stem reads: auria's search finds aurum's stem aur,
+ * so auria is auri.a by two -i- suffixes, then auri- + a.
+ */
+export function tryFixes(
+  word: string,
+  prefixes: readonly PrefixItem[],
+  suffixes: readonly SuffixItem[],
+  inflIndex: InflectionIndex,
+  dictIndex: DictionaryIndex,
+  lastSearchFound: boolean,
+  options: SweepOptions = {},
+): AddonResult[] {
+  const readPrefix = () => tryPrefixes(word, prefixes, inflIndex, dictIndex, options);
+  const readSuffixes = () => trySuffixes(word, suffixes, prefixes, inflIndex, dictIndex, options);
+  if (!lastSearchFound) {
+    const prefixed = readPrefix();
+    return prefixed.length > 0 ? prefixed : [...readSuffixes().results];
+  }
+  const { results, lastRead } = readSuffixes();
+  return lastRead ? [...results] : [...results, ...readPrefix()];
+}
+
+/**
+ * Whether a stem is in the dictionary, as Ada's Search_Dictionaries finds it
+ * (Pdl_Index /= 0): as a stem of any entry its Regular search finds.
+ */
+function inDictionary(stem: string, dictIndex: DictionaryIndex): boolean {
+  return lookupStems(dictIndex, stem).some((ds) => {
+    const entry = dictIndex.entries[ds.entryIndex];
+    return entry !== undefined && isRegular(entry.part);
+  });
+}
+
+/**
+ * The stem without the prefix at its start, or undefined if it does not
+ * start with it, with the prefix's connect letter after it, or is no longer
+ * than it (Ada's Subtract_Prefix, addons_package.adb:268).
+ */
+function subtractPrefix(stem: string, prefix: PrefixItem): string | undefined {
+  if (stem.length <= prefix.fix.length || !matchesPrefix(stem, prefix.fix)) return undefined;
+  const rest = stem.slice(prefix.fix.length);
+  const connect = prefix.connect.trim().toLowerCase();
+  if (connect !== "" && !rest.startsWith(connect)) return undefined;
+  return rest;
+}
+
+/**
+ * The stem without the suffix at its end, or undefined if it does not end in
+ * it, with the suffix's connect letter before it, or is no longer than it
+ * (Ada's Subtract_Suffix, addons_package.adb:288). It compares the end as
+ * Ada's Equ there does (addons_package.adb:27-49), with u and v alike but not
+ * i and j: diu ends in -iv.
+ */
+function subtractSuffix(stem: string, suffix: SuffixItem): string | undefined {
+  const fix = suffix.fix.toLowerCase();
+  if (stem.length <= fix.length) return undefined;
+  const base = stem.slice(0, -fix.length);
+  if (uvFold(stem.slice(base.length)) !== uvFold(fix)) return undefined;
+  const connect = suffix.connect.trim().toLowerCase();
+  if (connect !== "" && !base.endsWith(connect)) return undefined;
+  return base;
+}
+
+/** The text as the Equ in addons_package compares it: v as u (addons_package.adb:27-34). */
+function uvFold(text: string): string {
+  return text.replaceAll("v", "u");
+}
+
+/**
+ * The readings of the word's `stem` as `base` + the suffix, or as the prefix
+ * + `base` + the suffix, as Ada's Reduce_Stem_List matches them
+ * (word_package.adb:805-863): an entry with `base` as a stem of the suffix's
+ * root and root key, read as the suffix's target, which the prefix must take.
+ * The target acts as the part-entry each inflection of the stem must fit, so
+ * the "ic" suffix's ADJ 1 1 takes no stray ADJ 3 6 "a" ending. No suffix goes
+ * on an abbreviation, nor on a packon or a qu- pronoun, which Ada's dictionary
+ * search leaves to the Qu pass: cuare is not cu + -ar-. Ada shows the stem
+ * without the prefix: asentem's is sent.
+ */
+function suffixReadings(
+  pairs: readonly StemEndingPair[],
+  stem: string,
+  base: string,
+  suffix: SuffixItem,
+  dictIndex: DictionaryIndex,
+  prefix?: PrefixItem,
+): ParseResult[] {
+  const { root, rootKey, target, targetKey } = suffix.entr;
+  if (prefix && !prefixTakesPart(prefix, target)) return [];
+  const shown = prefix ? stem.slice(prefix.fix.length) : stem;
+  const readings: ParseResult[] = [];
+  for (const ds of lookupStems(dictIndex, base)) {
+    const entry = dictIndex.entries[ds.entryIndex];
+    if (!entry || !isRegular(entry.part) || isAbbreviation(entry.part)) continue;
+    if (root !== "X" && entry.part.pofs !== root) continue;
+    if (rootKey !== 0 && rootKey !== ds.stemKey) continue;
+    for (const pair of pairs) {
+      if (pair.stem !== stem) continue;
+      const ir = matchAndResolve(pair.ir, target, targetKey);
+      if (ir) readings.push({ stem: shown, ir, de: entry, entryIndex: ds.entryIndex });
+    }
+  }
+  return readings;
+}
+
+/**
+ * Whether Ada's Regular dictionary search finds an entry: any but a packon
+ * or a qu- pronoun, which it leaves to the Qu pass (word_package.adb:374-381).
+ */
+export function isRegular(part: PartEntry): boolean {
+  return part.pofs !== "PACK" && !(part.pofs === "PRON" && part.pron.decl.which === 1);
+}
+
+/** Whether an entry is an abbreviation (N or ADJ 9 8), which takes no prefix or suffix. */
+function isAbbreviation(part: PartEntry): boolean {
+  if (part.pofs === "N") return part.n.decl.which === 9 && part.n.decl.var === 8;
+  if (part.pofs === "ADJ") return part.adj.decl.which === 9 && part.adj.decl.var === 8;
+  return false;
 }

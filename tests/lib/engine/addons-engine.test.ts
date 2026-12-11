@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { tryPrefixes, trySuffixes } from "../../../src/lib/engine/addons-engine.js";
 import { buildDictionaryIndex } from "../../../src/lib/engine/dictionary-index.js";
 import { buildInflectionIndex } from "../../../src/lib/engine/inflection-index.js";
-import { buildSuffixTrie } from "../../../src/lib/engine/suffix-trie.js";
 import { parseAddonsFile } from "../../../src/lib/parsers/addons.js";
 import { parseDictFile } from "../../../src/lib/parsers/dictline.js";
 import { parseInflectsFile } from "../../../src/lib/parsers/inflects.js";
@@ -251,16 +250,26 @@ describe("tryPrefixes", () => {
   });
 });
 
-const suffixTrie = buildSuffixTrie(addonsData.suffixes);
-
 describe("trySuffixes", () => {
   it("strips suffix and filters by root POS", () => {
-    const results = trySuffixes("regalis", suffixTrie, inflIndex, dictIndex);
+    const { results } = trySuffixes(
+      "regalis",
+      addonsData.suffixes,
+      addonsData.prefixes,
+      inflIndex,
+      dictIndex,
+    );
     expect(results).toBeInstanceOf(Array);
   });
 
   it("returns empty for nonsense word", () => {
-    const results = trySuffixes("xz", suffixTrie, inflIndex, dictIndex);
+    const { results } = trySuffixes(
+      "xz",
+      addonsData.suffixes,
+      addonsData.prefixes,
+      inflIndex,
+      dictIndex,
+    );
     expect(results).toHaveLength(0);
   });
 });

@@ -321,17 +321,26 @@ function renderUnique(u) {
  * Render an addon reading: the addon, then the readings of its base, then,
  * under an enclitic, the whole word's uniques and packons read again
  */
+/** An addon's line: its type, its name, then its meaning */
+function addonNote(type, name, meaning) {
+  // An adverb's "e" after the first has no caption, as in Ada
+  const mean = meaning ? ` &mdash; ${esc(meaning)}` : "";
+  return `<div class="addon-note"><span class="addon-type">${esc(type.toUpperCase())}</span> <span class="addon-name">${esc(name)}</span>${mean}</div>`;
+}
+
 function renderAddon(ar) {
   const addonName = ar.type === "tackon" ? ar.addon.word : ar.addon.fix;
-  // An adverb's "e" after the first has no caption, as in Ada
-  const mean = ar.addon.mean ? ` &mdash; ${esc(ar.addon.mean)}` : "";
-  const parts = [
-    `<div class="addon-note"><span class="addon-type">${esc(ar.type.toUpperCase())}</span> <span class="addon-name">${esc(addonName)}</span>${mean}</div>`,
-  ];
+  const parts = [];
+  // A suffix's prefix comes first, as in Ada (asentem: a- + sen + -t-)
+  if (ar.type === "suffix" && ar.prefix) {
+    parts.push(addonNote("prefix", ar.prefix.fix, ar.prefix.mean));
+  }
+  parts.push(addonNote(ar.type, addonName, ar.addon.mean));
   if (ar.type === "tackon") {
     for (const u of ar.baseUniques ?? []) parts.push(renderUnique(u));
-    for (const inner of ar.baseAddons ?? []) parts.push(renderAddon(inner));
   }
+  // A tackon's base, or a tickon's (si + qui + -dam), may read as addons
+  for (const inner of ar.baseAddons ?? []) parts.push(renderAddon(inner));
   for (const group of groupAndMerge(ar.baseResults)) {
     parts.push(renderEntryGroup(group, "addon"));
   }

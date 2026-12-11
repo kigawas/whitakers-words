@@ -11,9 +11,10 @@ import {
   type AddonResult,
   isEnclitic,
   quPackons,
-  tryPrefixes,
-  trySuffixes,
+  tryFixes,
   tryTackons,
+  tryTickons,
+  type WordAddon,
   type WordReading,
 } from "./addons-engine.js";
 import { type CompoundResult, tryCompound } from "./compounds.js";
@@ -26,10 +27,10 @@ import {
 } from "./english-search.js";
 import { fixAdverb } from "./fix-adverb.js";
 import { buildInflectionIndex, type InflectionIndex } from "./inflection-index.js";
+import { type AdaWord, lastSearch } from "./last-search.js";
 import { type EntryOrder, listSweep, type SweepOptions } from "./list-sweep.js";
 import { parseRomanNumeral } from "./roman-numerals.js";
 import { type SluryResult, trySlury } from "./slury.js";
-import { buildSuffixTrie, type SuffixTrieNode } from "./suffix-trie.js";
 import { type SyncopeResult, trySyncope } from "./syncope.js";
 import { applyTricks, trickAnnotation } from "./tricks.js";
 import { type TwoWordResult, tryTwoWords } from "./two-words.js";
@@ -96,7 +97,10 @@ export class WordsEngine {
   readonly #wordTackons: AddonsData["tackons"];
   readonly #allPackons: AddonsData["packons"];
   readonly #allPrefixes: AddonsData["prefixes"];
-  readonly #suffixTrie: SuffixTrieNode;
+  readonly #tickons: AddonsData["tickons"];
+  readonly #suffixes: AddonsData["suffixes"];
+  /** What the replay of Ada's searches needs (lastSearch). */
+  readonly #adaWord: AdaWord;
 
   /**
    * Ada's Trim_Output: drop archaic and uncommon inflections when the same set
@@ -106,7 +110,9 @@ export class WordsEngine {
 
   /**
    * The order of a word's entries: "dictionary", Ada's, by dictionary line
-   * (the default), or "frequency", the most common entry first.
+   * (the default), or "frequency", the most common entry first. In
+   * "frequency" order, a word's prefix, suffix and tackon blocks also go most
+   * common first; Ada prints them in the order it finds them.
    */
   entryOrder: EntryOrder = "dictionary";
 
@@ -136,8 +142,17 @@ export class WordsEngine {
     this.#que = addons.tackons.filter((t) => t.word === "que");
     this.#wordTackons = addons.tackons.filter((t) => !isEnclitic(t));
     this.#allPackons = addons.packons;
-    this.#allPrefixes = [...addons.prefixes, ...addons.tickons];
-    this.#suffixTrie = buildSuffixTrie(addons.suffixes);
+    this.#allPrefixes = addons.prefixes;
+    this.#tickons = addons.tickons;
+    this.#suffixes = addons.suffixes;
+    this.#adaWord = {
+      inflIndex,
+      dictIndex,
+      tackons: this.#wordTackons,
+      enclitics: this.#enclitics,
+      tickons: this.#tickons,
+      readWord: (word) => this.#readWord(word),
+    };
   }
 
   /**
@@ -176,9 +191,10 @@ export class WordsEngine {
   parseWord(word: string, nextWord = ""): WordAnalysis {
     const lowerWord = word.toLowerCase();
 
-    // 1. The word as Ada's Word reads it: uniques, dictionary readings, packons
-    // ("quidam" = qui + dam), and only if none of those parse, the tackons
-    // other than the enclitics ("huiusmodi" = huius + modi).
+    // 1. The word as Ada's Word reads it: uniques, dictionary readings, its
+    // tickon ("siquis" = si + quis) or packons ("quidam" = qui + dam), and
+    // only if none of those parse, the tackons other than the enclitics
+    // ("huiusmodi" = huius + modi).
     const reading = this.#readWord(lowerWord);
     const uniqueResults = reading.uniques;
 
@@ -194,8 +210,8 @@ export class WordsEngine {
     }
 
     // 4. Slury (prefix assimilation), as Ada's Pass tries it: only for a word
-    // nothing above reads ("inpure" as impure, but not "ammoverunt" as
-    // admoverunt). Then syncope, unless a form of sum reads the word ("esse"
+    // nothing above reads ("inpure" as impure, but not "admoverunt" as
+    // ammoverunt). Then syncope, unless a form of sum reads the word ("esse"
     // is not evisse).
     const readParsed =
       reading.results.length > 0 ||
@@ -206,7 +222,7 @@ export class WordsEngine {
     const isSum = ({ ir: { qual } }: ParseResult) =>
       qual.pofs === "V" && qual.verb.con.which === 5 && qual.verb.con.var === 1;
     const sumReads = [...reading.results, ...(slur?.results ?? [])].some(isSum);
-    const syncopeResult = sumReads
+    let syncopeResult = sumReads
       ? null
       : trySyncope(lowerWord, this.#inflIndex, this.#dictIndex, sweep);
     // Syncope resets the one explanation (Xp.Yyy_Meaning, tricks.adb:78), and
@@ -230,9 +246,12 @@ export class WordsEngine {
     // reads respicio's imperative, which the sweep drops, so it is not
     // re- + spic, and "sequae"'s trick reads seque, so it isn't Two words.
     const addonResults: AddonResult[] = [...reading.addons];
+    // The readings Ada's fixes pass gives by its last search's entries (6.)
+    let lastSearchReadings: readonly ParseResult[] = [];
     const noResults = (trickRead = trickAnnotations.length > 0) =>
       !trickRead &&
       reading.results.length === 0 &&
+      lastSearchReadings.length === 0 &&
       uniqueResults.length === 0 &&
       addonResults.length === 0 &&
       sluryResult === null &&
@@ -258,21 +277,38 @@ export class WordsEngine {
     // still runs after it (tricks.adb:757-768): promiset, atuis.
     let trickStopsTwoWords = false;
 
-    // 6. Try prefixes — Ada tries prefix stripping before suffixes.
+    // 6. The prefixes and suffixes, as Ada's Prune_Stems tries them, by what
+    // Ada's last dictionary search found. That search is the word's own
+    // (auria), or a word tried on it since (anores' syncope, anoveres). If it
+    // found nothing, a prefix first. If it found an entry, the word is first
+    // read by that search's entries, which can be another word's: abses is
+    // read by absis, found for its syncope's absises. Those readings count
+    // before the sweep, so conecta, whose readings it drops, is UNKNOWN. Pass
+    // then reads the word's syncope by the same entries (parse.adb:688):
+    // destat's devistat. Only if they read nothing, the suffixes come, and
+    // then the prefixes.
     if (noResults()) {
-      addonResults.push(
-        ...tryPrefixes(lowerWord, this.#allPrefixes, this.#inflIndex, this.#dictIndex, sweep),
-      );
+      const last = lastSearch(lowerWord, this.#adaWord);
+      if (last.readings.length > 0) {
+        lastSearchReadings = last.readings;
+        results = listSweep([...last.readings], sweep);
+        syncopeResult = trySyncope(lowerWord, this.#inflIndex, this.#dictIndex, sweep, last.read);
+      } else {
+        addonResults.push(
+          ...tryFixes(
+            lowerWord,
+            this.#allPrefixes,
+            this.#suffixes,
+            this.#inflIndex,
+            this.#dictIndex,
+            last.found,
+            sweep,
+          ),
+        );
+      }
     }
 
-    // 7. Try suffixes.
-    if (noResults()) {
-      addonResults.push(
-        ...trySuffixes(lowerWord, this.#suffixTrie, this.#inflIndex, this.#dictIndex, sweep),
-      );
-    }
-
-    // 8. If no results, try tricks (spelling variations). Ada tries them
+    // 7. If no results, try tricks (spelling variations). Ada tries them
     // after Pass, whose fixes read the prefixes and suffixes (parse.adb:684,
     // 896): "lethalis" is lethum + -al, not letalis by h/. Ada's Tword
     // (tricks.adb:268) reads each changed word and then its syncope, and the
@@ -292,10 +328,10 @@ export class WordsEngine {
       }
     }
 
-    // Sort addon results so more common words appear first.
-    // Each addon's baseResults are already sorted by listSweep; this sorts
-    // the addon blocks themselves by their best-frequency word.
-    if (addonResults.length > 1) {
+    // Ada prints the addon blocks in the order it finds them: the suffixes in
+    // ADDONS order (simulutos: -ut-, then sim- + -t-). In "frequency" order
+    // the block whose first reading is most common comes first.
+    if (this.entryOrder === "frequency" && addonResults.length > 1) {
       const freqOf = (r: AddonResult) => {
         const first = r.baseResults[0];
         return first ? (FREQ_ORDER[first.de.tran.freq] ?? 10) : 99;
@@ -303,19 +339,19 @@ export class WordsEngine {
       addonResults.sort((a, b) => freqOf(a) - freqOf(b));
     }
 
-    // 9. Two-word splitting — last resort fallback.
+    // 8. Two-word splitting — last resort fallback.
     let twoWordResult: TwoWordResult | null = null;
     if (noResults(trickStopsTwoWords)) {
       twoWordResult = tryTwoWords(lowerWord, (w) => this.#readWord(w), sweep);
     }
 
-    // 10. Compound verbs — PPL + sum/esse/fuisse. Only the participles that
+    // 9. Compound verbs — PPL + sum/esse/fuisse. Only the participles that
     // go with the next word stay (Ada's Do_Clear_Pas_Nom_Ppl, Do_Clear_Pas_Ppl).
     const compound = tryCompound(results, nextWord);
     if (compound) results = [...compound.results];
     const compoundResults = compound ? [compound.compound] : [];
 
-    // 11. Adjectives read as adverbs (Ada's Fix_Adverb), after all else.
+    // 10. Adjectives read as adverbs (Ada's Fix_Adverb), after all else.
     addonResults.push(
       ...fixAdverb({
         results,
@@ -420,26 +456,31 @@ export class WordsEngine {
   /**
    * A word as Ada's Word reads it (words_engine-word_package.adb), for the
    * whole word and for every tackon's base: uniques, dictionary readings and
-   * packons, then only if none of those parse, Try_Tackons with the tackons
-   * other than the enclitics, each base read the same way. A base is always
-   * shorter than its word, so the recursion ends.
+   * its tickon or packons (Qu, which reads a tickon first), then only if none
+   * of those parse, Try_Tackons with the tackons other than the enclitics,
+   * each base read the same way. A base is always shorter than its word, so
+   * the recursion ends.
    *
    * With `onlyFixes`, as Ada's Enclitic reads the whole word again
    * (Do_Only_Fixes): the dictionary search is skipped, so no dictionary
-   * readings, and the tackons are tried when no unique or packon reads it.
+   * readings, and the tackons are tried when no unique, tickon or packon
+   * reads it.
    */
   #readWord(word: string, onlyFixes = false): WordReading {
     const uniques = this.#lookupUniques(word);
     const dictionary = analyzeWord(word, this.#inflIndex, this.#dictIndex);
     const sweep = this.#sweepOptions();
-    const addons = quPackons(
+    const tickon = tryTickons(
       word,
-      dictionary,
+      this.#tickons,
       this.#allPackons,
       this.#inflIndex,
       this.#dictIndex,
       sweep,
     );
+    const addons: WordAddon[] = tickon
+      ? [tickon]
+      : quPackons(word, dictionary, this.#allPackons, this.#inflIndex, this.#dictIndex, sweep);
     const results = onlyFixes ? [] : dictionary;
     if (uniques.length === 0 && results.length === 0 && addons.length === 0) {
       addons.push(

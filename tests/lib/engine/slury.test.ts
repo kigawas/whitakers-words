@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildDictionaryIndex } from "../../../src/lib/engine/dictionary-index.js";
 import { buildInflectionIndex } from "../../../src/lib/engine/inflection-index.js";
-import { trySlury } from "../../../src/lib/engine/slury.js";
+import { slurForms, trySlury } from "../../../src/lib/engine/slury.js";
 import { parseDictFile } from "../../../src/lib/parsers/dictline.js";
 import { parseInflectsFile } from "../../../src/lib/parsers/inflects.js";
 import { createEngine } from "../../../src/node/index.js";
@@ -18,11 +18,15 @@ const inflIndex = buildInflectionIndex(inflRecords);
 // trySlury: TC_Slur — prefix assimilation
 // ---------------------------------------------------------------------------
 describe("trySlury: TC_Slur prefix assimilation", () => {
-  it("ad: ammoverunt (a+mm → ad+m) finds admoveo", () => {
-    const result = trySlury("ammoverunt", inflIndex, dictIndex);
-    expect(result).not.toBeNull();
-    expect(result?.label).toContain("ad");
+  it("ad: adtingo (ad+t → a+tt) finds attingo", () => {
+    const result = trySlury("adtingo", inflIndex, dictIndex);
+    expect(result?.label).toBe("Slur ad/a~");
     expect(result?.results.length).toBeGreaterThan(0);
+  });
+
+  it("ammoverunt, ossequor: never a+mm → ad+m, as Ada's Slur compares a slice one letter short (tricks.adb:975)", () => {
+    expect(trySlury("ammoverunt", inflIndex, dictIndex)).toBeNull();
+    expect(trySlury("ossequor", inflIndex, dictIndex)).toBeNull();
   });
 
   it("in: inritata (in+r → i+rr) finds irrito", () => {
@@ -104,6 +108,25 @@ describe("trySlury: TC_Flip", () => {
     if (result) {
       expect(result.label).toContain("se");
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// slurForms: the changed words, in Ada's order
+// ---------------------------------------------------------------------------
+describe("slurForms: the changed words Ada's Try_Slury reads", () => {
+  it("comitus: com → con, co → com, co → con, in C_Slur_Tricks' order", () => {
+    expect(slurForms("comitus")).toEqual(["conitus", "commitus", "conmitus"]);
+  });
+
+  it("adcedo, accedo: ad + c → a + cc, but never a + cc → ad + c", () => {
+    expect(slurForms("adcedo")).toEqual(["accedo"]);
+    expect(slurForms("accedo")).toEqual([]);
+  });
+
+  it("a word too short, or with no table for its first letter, has none", () => {
+    expect(slurForms("ado")).toEqual([]);
+    expect(slurForms("dominus")).toEqual([]);
   });
 });
 

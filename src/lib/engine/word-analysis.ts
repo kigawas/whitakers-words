@@ -114,6 +114,29 @@ export function searchDictionaries(
 }
 
 /**
+ * The readings of the word's stem/ending pairs by dictionary stems found for
+ * another word, as Ada's Reduce_Stem_List gives them: it matches a pair to a
+ * dictionary stem by length alone (word_package.adb:867-873), which within one
+ * word's own search is the same as matching its text. abses reads absis's
+ * stem, found for its syncope's absises: "abses N 3 1 NOM S F".
+ */
+export function reduceStemList(
+  pairs: readonly StemEndingPair[],
+  found: readonly DictionaryStem[],
+  dictIndex: DictionaryIndex,
+): ParseResult[] {
+  return found.flatMap((ds) => {
+    const entry = dictIndex.entries[ds.entryIndex];
+    if (!entry) return [];
+    return pairs.flatMap(({ stem, ir }) => {
+      if (stem.length !== ds.stem.length) return [];
+      const resolved = matchAndResolve(ir, entry.part, ds.stemKey);
+      return resolved ? [{ stem, ir: resolved, de: entry, entryIndex: ds.entryIndex }] : [];
+    });
+  });
+}
+
+/**
  * Check whether an inflection (a stem/ending split) fits a part-entry, and
  * resolve its wildcards in one pass. Returns the resolved InflectionRecord if
  * compatible, null if not. Combines Ada's POS check, declension check, and
@@ -146,11 +169,18 @@ export function matchAndResolve(
     }
   }
 
-  // Stem key compatibility: key 0 is wildcard, otherwise must match exactly.
-  // Ada's "<=" for Stem_Key_Type: Right = Left or Right = 0.
-  if (ir.key !== 0 && stemKey !== 0 && ir.key !== stemKey) {
-    return null;
-  }
+  // Stem key compatibility, as in Ada's Reduce_Stem_List
+  // (word_package.adb:882-886): the inflection's key is the stem's, or 0. A
+  // stem of key 0, which only a suffix's target has, also takes keys 1 and 2
+  // when it is an N, ADJ or V, and no others: the -ius adverb (ADV COMP, key
+  // 0) takes none of the adverb's blank endings, whose keys are 1 to 3.
+  const keyFits =
+    ir.key === stemKey ||
+    ir.key === 0 ||
+    (stemKey === 0 &&
+      (ir.key === 1 || ir.key === 2) &&
+      (dictPofs === "N" || dictPofs === "ADJ" || dictPofs === "V"));
+  if (!keyFits) return null;
 
   // Declension/comparison compatibility + wildcard resolution
   const resolved = matchAndResolveQuality(qual, part, stemKey);

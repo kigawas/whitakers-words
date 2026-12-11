@@ -547,6 +547,66 @@ describe("ada-compat: a prefix takes only words of its root", () => {
   });
 });
 
+describe("ada-compat: the entries a suffix takes", () => {
+  it("cuare: no cu + -ar-, as a suffix takes no qu- pronoun or packon (latin-words.com: UNKNOWN)", () => {
+    expect(outputLines("cuare")).toEqual([]);
+  });
+
+  it("augum, rrimus: no Aug. + -um, R. + -ri-, as a suffix takes no abbreviation (latin-words.com: UNKNOWN)", () => {
+    expect(outputLines("augum")).toEqual([]);
+    expect(outputLines("rrimus")).toEqual([]);
+  });
+
+  it("nostrius: the -ius comparative takes ADJ endings of keys 1 and 2, the -ius adverb no blank ending (latin-words.com)", () => {
+    expect(outputLines("nostrius")).toEqual([
+      "i                    SUFFIX",
+      "-er, makes adjective comparative;",
+      "nostri.us            ADJ    0 0 NOM S N COMP",
+      "nostri.us            ADJ    0 0 VOC S N COMP",
+      "nostri.us            ADJ    0 0 ACC S N COMP",
+      "noster, nostra, nostrum  ADJ   [XXXAX]",
+      "our;",
+    ]);
+  });
+
+  it("labentius: no labent + -ius adverb, so Two words (latin-words.com)", () => {
+    expect(outputLines("labentius")).toEqual([
+      "Two words",
+      "May be 2 words combined (labent+ius) If not obvious, probably incorrect",
+      "ius                  N      3 2 NOM S N",
+      "ius                  N      3 2 VOC S N",
+      "ius                  N      3 2 ACC S N",
+      "jus, juris  N (3rd) N   [XXXDO]    lesser",
+      "gravy; broth; soup; sauce;",
+      "law; legal system; code; right; duty; justice; court; binding decision; oath;",
+      "lab.ent              V      1 1 PRES ACTIVE  SUB 3 P",
+      "labo, labare, labavi, labatus  V (1st)   [XXXAX]",
+      "totter, be ready to fall; begin to sink; give way; waver, decline, sink; err;",
+    ]);
+  });
+
+  it("vvtum: vvt ends in -ut-, as a suffix is cut with u and v alike (latin-words.com)", () => {
+    const vvtum = [
+      "vvt.um               ADJ    1 1 NOM S N POS",
+      "vvt.um               ADJ    1 1 VOC S N POS",
+      "vvt.um               ADJ    1 1 ACC S M POS",
+      "vvt.um               ADJ    1 1 ACC S N POS",
+    ];
+    expect(outputLines("vvtum")).toEqual([
+      "ut                   SUFFIX",
+      "-ed, having, having a, provided with; -able;",
+      ...vvtum,
+      "vis, vis  N (3rd) F   [XXXAX]",
+      "strength (sg. only), force, power, might, violence;",
+      "t                    SUFFIX",
+      "-ed, having, having a, provided with; -able;",
+      ...vvtum,
+      "uva, uvae  N (1st) F   [XXXBX]",
+      "grape;",
+    ]);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Comprehensive word output checks — tricks, syncope, slury, tackons
 // ---------------------------------------------------------------------------
@@ -607,6 +667,26 @@ describe("word output checks", () => {
       "admov.erunt          V      2 1 PERF ACTIVE  IND 3 P",
       "admoveo, admovere, admovi, admotus  V (2nd) TRANS   [XXXAO]",
       "move up, bring up/near; lean on, conduct; draw near, approach; apply, add;",
+    ]);
+  });
+
+  it("ossequor: no slur o~ → ob, which Ada's Slur never takes, so Two words (latin-words.com)", () => {
+    expect(outputLines("ossequor")).toEqual([
+      "Two words",
+      "May be 2 words combined (os+sequor) If not obvious, probably incorrect",
+      "os                   N      3 2 NOM S N",
+      "os                   N      3 2 VOC S N",
+      "os                   N      3 2 ACC S N",
+      "os, oris  N (3rd) N   [XXXAX]",
+      "mouth, speech, expression; face; pronunciation;",
+      "os, ossis  N (3rd) N   [XXXBX]",
+      "bone; (implement, gnawed, dead); kernel (nut); heartwood (tree); stone (fruit);",
+      "os, ossuis  N (3rd) N   [XXXDX]    lesser",
+      "bones (pl.); (dead people);",
+      "sequ.or              V      3 1 PRES         IND 1 S",
+      "sequor, sequi, secutus sum  V (3rd) DEP   [XXXAO]",
+      "follow; escort/attend/accompany; aim at/reach after/strive for/make for/seek;",
+      "support/back/side with; obey, observe; pursue/chase; range/spread over; attain;",
     ]);
   });
 
@@ -1387,6 +1467,20 @@ describe("ada-compat: packon and tackon readings together", () => {
     expect(lines).toContainEqual("vis                  TACKON");
     expect(lines).toContainEqual("qu.i                 PRON   1 0 NOM P M");
     expect(lines).not.toContainEqual(expect.stringContaining("Two words"));
+  });
+
+  it("quispjam: not the piam packon, as Subtract_Tackon takes u for v but not j for i, so Two words (latin-words.com)", () => {
+    // Ada's lines from here on differ only by #41's pronoun headwords
+    expect(outputLines("quispjam").slice(0, 8)).toEqual([
+      "Two words",
+      "May be 2 words combined (quis+pjam) If not obvious, probably incorrect",
+      "pj.am                ADJ    1 1 ACC S F POS",
+      "pius, pia -um, -, piissimus -a -um  ADJ   [XXXAO]",
+      "conscientious; upright; faithful; patriotic/dutiful, respectful; righteous/good",
+      "affectionate, tender, devoted, loyal (to family); pious, devout; holy, godly;",
+      "qu.is                PRON   1 0 DAT P X",
+      "qu.is                PRON   1 0 ABL P X",
+    ]);
   });
 });
 
@@ -2207,6 +2301,34 @@ describe("ada-compat: adjectives converted to adverbs", () => {
       "unforeseen/unexpected; [de improviso => unexpectedly/suddenly, without warning]",
     ]);
   });
+
+  it("milice: an adverb from each suffix's block, the last block's first (latin-words.com)", () => {
+    // A suffix line ends Ada's run of ADJ readings, so each block makes its
+    // own adverb, from the run's first ADJ
+    expect(outputLines("milice")).toEqual([
+      "ic                   SUFFIX",
+      "-ic; of, pertaining/belonging to; connected with; derived/coming from (place);",
+      "milic.e              ADJ    1 1 VOC S M POS",
+      "mille, milis  N (3rd) N   [XXXDS]    lesser",
+      "thousand; thousands (men/things); miles; [~ passuum => thousand paces = 1 mile]",
+      "c                    SUFFIX",
+      "-ic; of, pertaining/belonging to; connected with; derived/coming from (place);",
+      "milic.e              ADJ    1 1 VOC S M POS",
+      "milium, milii  N (2nd) N   [XXXDO]    lesser",
+      "millet;",
+      "milium, mili(i)  N (2nd) N   [XXXDX]    lesser",
+      "thousands (pl.);",
+      "e                    SUFFIX",
+      "-ly; -ily;  Converting ADJ to ADV",
+      "milic.e              ADV    POS",
+      "milium, milii  N (2nd) N   [XXXDO]    lesser",
+      "millet;",
+      "e                    SUFFIX",
+      "milic.e              ADV    POS",
+      "mille, milis  N (3rd) N   [XXXDS]    lesser",
+      "thousand; thousands (men/things); miles; [~ passuum => thousand paces = 1 mile]",
+    ]);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -2842,6 +2964,433 @@ describe("ada-compat: an enclitic's word read again", () => {
       "que                  TACKON",
       "-que = and (enclitic, translated before attached word); completes plerus/uter;",
       ...UNIQUES,
+    ]);
+  });
+});
+
+describe("ada-compat: tickons, as Ada's Qu pass reads them", () => {
+  const CUM = [
+    "cum                  ADV    POS",
+    "cum  ADV   [XXXAO]",
+    "when, at the time/on each occasion/in the situation that; after; since/although",
+    "as soon; while, as (well as); whereas, in that, seeing that; on/during which;",
+    "cum                  PREP   ABL",
+    "cum  PREP  ABL   [XXXAO]",
+    "with, together/jointly/along/simultaneous with, amid; supporting; attached;",
+    "under command/at the head of; having/containing/including; using/by means of;",
+  ];
+  const SEU = [
+    "seu  CONJ   [XXXAX]",
+    "or if; or; [sive ... sive => whether ... or, either ... or];",
+  ];
+
+  it("ecquando: no qu- pronoun after ec, so Two words (latin-words.com)", () => {
+    expect(outputLines("ecquando")).toEqual([
+      "Two words",
+      "May be 2 words combined (ec+quando) If not obvious, probably incorrect",
+      "ec                   PRON   3 1 NOM S F",
+      "ec  X   [EXXEW]    Later  uncommon",
+      "this; person/thing present/just mentioned/in this place; ((h)(a)ec); +DEMONS;",
+      "ec                   PRON   3 1 NOM P N",
+      "ec                   PRON   3 1 ACC P N",
+      "these (pl.); persons/things/conditions present/here/just mentioned; +DEMONS;",
+      "quando               ADV    POS",
+      "quando  ADV   [XXXAX]",
+      "when (interog), at what time; at any time (indef adv);",
+      "quando               CONJ",
+      "quando  CONJ   [XXXDX]    lesser",
+      "when, since, because; [si quando => if ever];",
+    ]);
+  });
+
+  it("seucum, sevcum: nor after seu, which reads u = v (latin-words.com)", () => {
+    expect(outputLines("seucum")).toEqual([
+      "Two words",
+      "May be 2 words combined (seu+cum) If not obvious, probably incorrect",
+      ...CUM,
+      "seu                  CONJ",
+      ...SEU,
+    ]);
+    expect(outputLines("sevcum")).toEqual([
+      "Two words",
+      "May be 2 words combined (sev+cum) If not obvious, probably incorrect",
+      ...CUM,
+      "sev                  CONJ",
+      ...SEU,
+    ]);
+  });
+
+  it("siquidam, nequidam: a packon after the tickon (latin-words.com)", () => {
+    // Ada also prints qu.i PRON 1 0 DAT S X, a cu- ending on the qu stem,
+    // which tryPackons leaves out as it keeps the stem key, as for quidam
+    const quidam = [
+      "dam                  TACKON",
+      "PACKON w/qui => certain; a certain (one); a certain thing;",
+      "qu.i                 PRON   1 0 NOM P M",
+      "qu  PACK   [XXXBX]",
+      "qu.i                 PRON   1 0 NOM S M",
+      "(w/-dam) certain; as INDEF a certain thing; somebody, one, something;",
+    ];
+    expect(outputLines("siquidam")).toEqual([
+      "si                   PREFIX",
+      "if, when, in so much, even if (assumed fact/wish/unfinished, w/qui);",
+      ...quidam,
+    ]);
+    expect(outputLines("nequidam")).toEqual([
+      "ne                   PREFIX",
+      "not (introducing negative clause, w/qui); verily, truely  (affirmative particle",
+      ...quidam,
+    ]);
+  });
+
+  it("siquis, nescioquo: only qu- pronouns after the tickon, not queo or quo ADV (latin-words.com)", () => {
+    // Ada prints the pronoun's meanings without the port's headwords (#41)
+    const siquis = outputLines("siquis");
+    expect(siquis.slice(0, 4)).toEqual([
+      "si                   PREFIX",
+      "if, when, in so much, even if (assumed fact/wish/unfinished, w/qui);",
+      "qu.is                PRON   1 0 DAT P X",
+      "qu.is                PRON   1 0 ABL P X",
+    ]);
+    expect(siquis).not.toContain("qui.s                V      6 1 PRES ACTIVE  IND 2 S");
+    const nescioquo = outputLines("nescioquo");
+    expect(nescioquo.slice(0, 4)).toEqual([
+      "nescio               PREFIX",
+      "(w/qui/quis) nescioquis=> some (unknown/unspecified), one/someone or other;",
+      "qu.o                 PRON   1 0 ABL S M",
+      "qu.o                 PRON   1 0 ABL S N",
+    ]);
+    expect(nescioquo).not.toContain("quo                  ADV    POS");
+  });
+
+  it("ecquid, necui: the tickon reads beside the dictionary, its pronouns ranked with it (latin-words.com)", () => {
+    expect(outputLines("ecquid").slice(0, 7)).toEqual([
+      "ec                   PREFIX",
+      "is there any...that? does any? (w/qui, sometimes w/nam) (passionate interrogati",
+      "ecquid               ADV    POS",
+      "ecquid  ADV   [XXXDX]    lesser",
+      "at all? (interog.);",
+      "qu.id                PRON   1 0 NOM S N",
+      "qu.id                PRON   1 0 ACC S N",
+    ]);
+    expect(outputLines("necui").slice(0, 6)).toEqual([
+      "ne                   PREFIX",
+      "not (introducing negative clause, w/qui); verily, truely  (affirmative particle",
+      "necu.i               V      1 1 PERF ACTIVE  IND 1 S",
+      "neco, necare, necui, nectus  V (1st) TRANS   [BXXFO]    Early  veryrare",
+      "kill/murder; put to death; suppress, destroy; kill (plant); quench/drown (fire)",
+      "cu.i                 PRON   1 0 DAT S X",
+    ]);
+  });
+
+  it("nequo, nequod: the tickon stops the prefixes, so not ne- (ADV) too (latin-words.com)", () => {
+    const tickon = [
+      "ne                   PREFIX",
+      "not (introducing negative clause, w/qui); verily, truely  (affirmative particle",
+    ];
+    for (const [word, form] of [
+      ["nequo", "qu.o                 PRON   1 0 ABL S M"],
+      ["nequod", "qu.od                PRON   1 0 NOM S N"],
+    ] as const) {
+      const lines = outputLines(word);
+      expect(lines.slice(0, 3)).toEqual([...tickon, form]);
+      expect(lines).not.toContain("not;");
+    }
+  });
+});
+
+describe("ada-compat: a prefix and a suffix, as Ada's Apply_Suffix reads them", () => {
+  it("asentem, asantem: a- on the stem -t- leaves, as none is in the dictionary (latin-words.com)", () => {
+    const head = [
+      "a                    PREFIX",
+      "- away, off; - aside;",
+      "t                    SUFFIX",
+      "try to do -, keep doing - (Intensive/Iterative - forcible or iterative action);",
+    ];
+    expect(outputLines("asentem")).toEqual([
+      ...head,
+      "sent.em              V      1 1 PRES ACTIVE  SUB 1 S",
+      "seneo, senere, -, -  V (2nd)   [XXXDX]    lesser",
+      "be old;",
+    ]);
+    expect(outputLines("asantem")).toEqual([
+      ...head,
+      "sant.em              V      1 1 PRES ACTIVE  SUB 1 S",
+      "sano, sanare, sanavi, sanatus  V (1st)   [XXXDX]    lesser",
+      "cure, heal; correct; quiet;",
+    ]);
+  });
+
+  it("birum: not bi- + R. + -um, as no suffix goes on an abbreviation, so b/p reads it (latin-words.com)", () => {
+    expect(outputLines("birum")).toEqual([
+      "Word mod b/p",
+      "An internal 'b' might be rendered by 'p'",
+      "pir.um               N      2 1 ACC S F",
+      "pir.um               N      2 1 GEN P F                   uncommon",
+      "pirus, piri  N (2nd) F   [XXXDX]    lesser",
+      "pear-tree;",
+      "pir.um               N      2 2 NOM S N",
+      "pir.um               N      2 2 VOC S N",
+      "pir.um               N      2 2 ACC S N",
+      "pir.um               N      2 2 GEN P N                   uncommon",
+      "pirum, piri  N (2nd) N   [XXXDX]    lesser",
+      "pear;",
+    ]);
+  });
+
+  it("simulutos: the suffixes in ADDONS order, not by their entries' frequency (latin-words.com)", () => {
+    expect(outputLines("simulutos")).toEqual([
+      "ut                   SUFFIX",
+      "-ed, having, having a, provided with; -able;",
+      "simulut.os           ADJ    1 1 ACC P M POS",
+      "simula, simulae  N (1st) F   [XAQFO]    veryrare",
+      "normal flour produced from triticum; finest wheat flour (L+S);",
+      "sim                  PREFIX",
+      "one (numerical prefix), single, simple;",
+      "t                    SUFFIX",
+      "-ed, having, having a, provided with; -able;",
+      "ulut.os              ADJ    1 1 ACC P M POS",
+      "ulva, ulvae  N (1st) F   [XAXCO]",
+      "sedge; (collective term) various grass/rush-like aquatic plants;",
+    ]);
+  });
+
+  it("conveneree: con- on the stem -e- leaves, so not Two words (latin-words.com)", () => {
+    // Ada's Fix_Adverb then prints the con line again before each adverb,
+    // which the port doesn't yet
+    expect(outputLines("conveneree").slice(0, 8)).toEqual([
+      "con                  PREFIX",
+      "- together; completely, strongly, forcibly, violently;",
+      "e                    SUFFIX",
+      "make of;",
+      "venere.e             ADJ    1 1 VOC S M POS",
+      "Venus, Veneris  N (3rd) F   [XEIAO]",
+      "Venus, Roman goddess of sexual love and generation; planet Venus; charm/grace;",
+      "sexual activity/appetite/intercourse; [~ tali => best dice throw];",
+    ]);
+  });
+
+  it("auria, avria: aur is in the dictionary, so the suffixes first, then auri- (latin-words.com)", () => {
+    // Prune_Stems tries the suffixes before the prefixes when Ada's last
+    // dictionary search found an entry, and the prefixes too when the last
+    // suffix that fits a stem reads nothing. No slur, syncope, tackon or
+    // enclitic fits auria, so that search is its own, which finds aur
+    const auria = (stem: string) => [
+      "i                    SUFFIX",
+      "art or craft done by the person (abstract noun of person); office of, -ship;",
+      `${stem}.a               N      1 1 NOM S F`,
+      `${stem}.a               N      1 1 VOC S F`,
+      `${stem}.a               N      1 1 ABL S F`,
+      "aura, aurae  N (1st) F   [XXXBO]",
+      "breeze, breath (of air), wind; gleam; odor, stench; vapor; air (pl.), heaven;",
+      "aurum, auri  N (2nd) N   [XXXAO]",
+      "gold (metal/color), gold money, riches;",
+      "auris, auris  N (3rd) F   [XXXAO]",
+      'ear; hearing; a discriminating sense of hearing, "ear" (for); pin on plow;',
+      "i                    SUFFIX",
+      "makes abstract noun of the verb; place/instrument/result of verb action;",
+      `${stem}.a               N      2 2 NOM P N`,
+      `${stem}.a               N      2 2 VOC P N`,
+      `${stem}.a               N      2 2 ACC P N`,
+      "auro, aurare, auravi, auratus  V (1st) TRANS   [XXXEO]    uncommon",
+      "gild, overlay with gold;",
+      "auri                 PREFIX",
+      "golden, gold-; of gold, gold-colored;",
+      "a                    PREP   ABL",
+      "a  PREP  ABL   [XXXAO]",
+      "by (agent), from (departure, cause, remote origin/time); after (reference);",
+      "a                    PREP   ACC",
+      "a  PREP  ACC   [XXXCO]",
+      "ante, abb. a.; [in calendar expression a. d. = ante diem => before the day];",
+    ];
+    expect(outputLines("auria")).toEqual(auria("auri"));
+    expect(outputLines("avria")).toEqual(auria("avri"));
+  });
+
+  it("retus: the suffixes first, and no prefix after them, as the last suffix that fits a stem reads (latin-words.com)", () => {
+    expect(outputLines("retus")).toEqual([
+      "tus                  SUFFIX",
+      "-liness, makes abstract noun;",
+      "retus                N      3 1 NOM S F",
+      "retus                N      3 1 VOC S F",
+      "rea, reae  N (1st) F   [XLXAO]",
+      "reus, rei  N (2nd) M   [XLXAO]",
+      "party in law suit; plaintiff/defendant; culprit/guilty party, debtor; sinner;",
+      "tus                  SUFFIX",
+      "of _; from the _;",
+      "retus                ADV    POS",
+      "rea, reae  N (1st) F   [XLXAO]",
+      "reus, rei  N (2nd) M   [XLXAO]",
+      "party in law suit; plaintiff/defendant; culprit/guilty party, debtor; sinner;",
+      "reus, rea, reum  ADJ   [FLXEL]    Medieval  uncommon",
+      "liable to (penalty of); guilty; [mens rea => guilty mind (modern legal term)];",
+      "t                    SUFFIX",
+      "-ed, having, having a, provided with; -able;",
+      "ret.us               ADJ    1 1 NOM S M POS",
+      "rea, reae  N (1st) F   [XLXAO]",
+      "reus, rei  N (2nd) M   [XLXAO]",
+      "party in law suit; plaintiff/defendant; culprit/guilty party, debtor; sinner;",
+    ]);
+  });
+
+  it("antue: the last search is Enclitic's, of ant + -ue, which finds an entry, so the suffixes first, and -e takes the prefix an on its stem (latin-words.com)", () => {
+    expect(outputLines("antue")).toEqual([
+      "an                   PREFIX",
+      "around, round about; having two;",
+      "e                    SUFFIX",
+      "-ily; -ly;",
+      "tue                  ADV    POS",
+      "tuus, tua, tuum  ADJ   [XXXAX]",
+      "your (sing.);",
+    ]);
+  });
+
+  it("amoce: the last search is a tackon base's, amo + -ce, which finds an entry, so the suffixes first, and -e takes the prefix am on its stem (latin-words.com)", () => {
+    expect(outputLines("amoce")).toEqual([
+      "am                   PREFIX",
+      "around, round about; having two;",
+      "e                    SUFFIX",
+      "-ily; -ly;",
+      "oce                  ADV    POS",
+      "ocis, oce, ocior -or -us, ocissimus -a -um  ADJ   [XXXCO]",
+      "swift/rapid, at speed; (COMP) arriving/appearing/occurring earlier/sooner;",
+    ]);
+  });
+
+  it("anores: an is in the dictionary, but the last search is its syncope's anoveres, so a prefix first (latin-words.com)", () => {
+    // Ada's fixes pass skips the dictionary search and goes by the last one
+    // it ran, for whichever word: here or => over's, which finds nothing
+    expect(outputLines("anores")).toEqual([
+      "an                   PREFIX",
+      "around, round about; having two;",
+      "or.es                V      1 1 PRES ACTIVE  SUB 2 S",
+      "oro, orare, oravi, oratus  V (1st)   [XXXAX]",
+      "beg, ask for, pray; beseech, plead, entreat; worship, adore;",
+      "or.es                V      3 1 FUT  ACTIVE  IND 2 S",
+      "oro, orere, -, -  V (3rd)   [EXXEX]    Later  uncommon",
+      "burn;",
+    ]);
+  });
+
+  it("abses: the last search is its syncope's absises, and absis's stem reads abses by its length, so no fixes (latin-words.com)", () => {
+    // Prune_Stems reads the word by the last search's entries before any
+    // prefix or suffix, and Reduce_Stem_List matches stems by length alone
+    expect(outputLines("abses")).toEqual([
+      "abses                N      3 1 NOM S F",
+      "abses                N      3 1 VOC S F",
+      "absis, absidis  N (3rd) F   [XSXCO]",
+      "arc described by a planet; arc, segment of a circle; kind of round vessel/bowl;",
+    ]);
+  });
+
+  it("conecta: the last search's entries read it, and the sweep drops those readings, so UNKNOWN (latin-words.com)", () => {
+    expect(outputLines("conecta")).toEqual([]);
+  });
+
+  it("quadriiium: the last search is the Qu pass's, for qu- pronouns only, so quadriui's entries don't read it (latin-words.com)", () => {
+    expect(outputLines("quadriiium")).toEqual([
+      "quadri               PREFIX",
+      "four (numerical prefix);",
+      "i                    SUFFIX",
+      "makes abstract noun of the verb; place/instrument/result of verb action;",
+      "ii.um                N      2 2 NOM S N",
+      "ii.um                N      2 2 VOC S N",
+      "ii.um                N      2 2 ACC S N",
+      "eo, ire, ivi(ii), itus  V   [XXXAX]",
+      "go, walk; march, advance; pass; flow; pass (time); ride; sail;",
+    ]);
+  });
+
+  it("curiossimeae: the last search is the Qu pass's, so curiosissimeae's entries don't read it, and it is UNKNOWN (latin-words.com)", () => {
+    expect(outputLines("curiossimeae")).toEqual([]);
+  });
+
+  it("desteris: the last search's entries read it, and then its syncope's devisteris, by desist's length (latin-words.com)", () => {
+    expect(outputLines("desteris")).toEqual([
+      "dester.is            V      3 1 PRES ACTIVE  IND 2 S",
+      "desisto, desistere, destiti, destitus  V (3rd)   [XXXBO]",
+      "stop/cease/desist (from); give up, leave/stand off; dissociate oneself;",
+      "Syncope   s => vis",
+      "devist.eris          V      3 1 PRES PASSIVE IND 2 S",
+      "devist.eris          V      3 1 FUT  PASSIVE IND 2 S",
+      "desisto, desistere, destiti, destitus  V (3rd)   [XXXBO]",
+      "stop/cease/desist (from); give up, leave/stand off; dissociate oneself;",
+    ]);
+  });
+
+  it("destat: the sweep drops what the last search's entries read, and they read its syncope's devistat (latin-words.com)", () => {
+    expect(outputLines("destat")).toEqual([
+      "Syncope   s => vis",
+      "devist.at            V      3 1 PRES ACTIVE  SUB 3 S",
+      "desisto, desistere, destiti, destitus  V (3rd)   [XXXBO]",
+      "stop/cease/desist (from); give up, leave/stand off; dissociate oneself;",
+    ]);
+  });
+
+  it("restam: likewise its syncope's revistam, by resist's length (latin-words.com)", () => {
+    expect(outputLines("restam")).toEqual([
+      "Syncope   s => vis",
+      "revist.am            V      3 1 PRES ACTIVE  SUB 1 S",
+      "revist.am            V      3 1 FUT  ACTIVE  IND 1 S",
+      "resisto, resistere, restiti, -  V (3rd)   [XXXBX]",
+      "pause; continue; resist, oppose; reply; withstand, stand (DAT); make a stand;",
+    ]);
+  });
+
+  it("destatur: the last search's entries don't read it, so the fixes do, and its syncope's devistatur is not read by those entries (latin-words.com)", () => {
+    expect(outputLines("destatur")).toEqual([
+      "de                   PREFIX",
+      "- down, off, away, from; not; removal, reversal; utterly/completely (intensive)",
+      "st.atur              V      1 1 PRES PASSIVE IND 3 S",
+      "sto, stare, steti, status  V (1st)   [XXXAX]",
+      "stand, stand still, stand firm; remain, rest;",
+    ]);
+  });
+
+  it("hasum: nor havisum when nothing reads it, so the trick h/ (latin-words.com)", () => {
+    expect(outputLines("hasum")).toEqual([
+      "Word mod h/",
+      "An internal 'h' might be rendered by ''",
+      "as.um                N      1 1 GEN P F                   uncommon",
+      "asa, asae  N (1st) F   [XXXEO]    uncommon",
+      "altar, structure for sacrifice, pyre; sanctuary; home; refuge, shelter;",
+    ]);
+  });
+
+  it("comitus: comit is in the dictionary, but the last search is the slur's conmitus, so a prefix first (latin-words.com)", () => {
+    expect(outputLines("comitus")).toEqual([
+      "com                  PREFIX",
+      "- together, completely, forcibly, strongly;",
+      "it.us                VPAR   6 1 NOM S M PERF PASSIVE PPL",
+      "eo, ire, ivi(ii), itus  V   [XXXAX]",
+      "go, walk; march, advance; pass; flow; pass (time); ride; sail;",
+      "it.us                N      4 1 NOM S M",
+      "it.us                N      4 1 VOC S M",
+      "it.us                N      4 1 GEN S M",
+      "it.us                N      4 1 NOM P M",
+      "it.us                N      4 1 VOC P M",
+      "it.us                N      4 1 ACC P M",
+      "itus, itus  N (4th) M   [XXXDX]    lesser",
+      "going, gait; departure;",
+    ]);
+  });
+
+  it("accanium: no slur is tried, so the last search is its own, which finds accan, and the suffixes come first (latin-words.com)", () => {
+    expect(outputLines("accanium")).toEqual([
+      "i                    SUFFIX",
+      "makes abstract noun of the verb; place/instrument/result of verb action;",
+      "accani.um            N      2 2 NOM S N",
+      "accani.um            N      2 2 VOC S N",
+      "accani.um            N      2 2 ACC S N",
+      "accani.um            N      2 2 GEN P N                   uncommon",
+      "accano, accanere, -, -  V (3rd)   [XDXFS]    veryrare",
+      "sing to/with;",
+      "ac                   PREFIX",
+      "- to, towards, near, for, together (adeo => go to);",
+      "can.ium              N      3 3 GEN P C",
+      "canes, canis  N (3rd) C   [BAXDO]    Early  lesser",
+      "canis, canis  N (3rd) C   [XAXAO]",
+      'dog; hound; subordinate; "jackal"; dog-star/fish; lowest dice throw; clamp;',
     ]);
   });
 });
