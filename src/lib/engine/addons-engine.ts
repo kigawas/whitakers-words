@@ -453,11 +453,12 @@ export interface SuffixReadings {
 /**
  * The word's prefix and suffix readings, as Ada's Prune_Stems tries them for
  * a word nothing else reads (word_package.adb:1332-1374). When Ada's last
- * dictionary search found nothing (lastSearch), the first prefix that reads
- * the word, or failing that the suffixes. When it found an entry, and its
- * entries don't read the word, the suffixes, then the prefixes too unless the
- * last suffix that fits a stem reads: auria's search finds aurum's stem aur,
- * so auria is auri.a by two -i- suffixes, then auri- + a.
+ * dictionary search found nothing (lastSearchFound), the first prefix that
+ * reads the word, or failing that the suffixes. When it found an entry, the
+ * suffixes, then the prefixes too unless the last suffix that fits a stem
+ * reads: auria's search finds aurum's stem aur, so auria is auri.a by two -i-
+ * suffixes, then auri- + a. Unlike Ada, the word is never first read by that
+ * search's entries (engine.ts, step 6).
  */
 export function tryFixes(
   word: string,
