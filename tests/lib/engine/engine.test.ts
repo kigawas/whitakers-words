@@ -368,6 +368,12 @@ describe("entryOrder", () => {
     expect(forms("parhant", byFrequency)).toEqual(["paro", "paveo", "pasco"]);
   });
 
+  it("frequency: so do the addon blocks, by their first reading (simulutos: sim- + -t- on ulva, C, before -ut- on simula, F)", () => {
+    // In dictionary order the blocks print as Ada finds them, -ut- first
+    expect(forms("simulutos")).toEqual(["simula", "ulva"]);
+    expect(forms("simulutos", byFrequency)).toEqual(["ulva", "simula"]);
+  });
+
   it("frequency: labor and labos share their readings, though laboro is between them in the dictionary", () => {
     const readings = byFrequency
       .formatWord("labores")

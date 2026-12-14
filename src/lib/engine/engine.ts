@@ -27,7 +27,7 @@ import {
 } from "./english-search.js";
 import { fixAdverb } from "./fix-adverb.js";
 import { buildInflectionIndex, type InflectionIndex } from "./inflection-index.js";
-import { type AdaWord, lastSearch } from "./last-search.js";
+import { type AdaWord, lastSearchFound } from "./last-search.js";
 import { type EntryOrder, listSweep, type SweepOptions } from "./list-sweep.js";
 import { parseRomanNumeral } from "./roman-numerals.js";
 import { type SluryResult, trySlury } from "./slury.js";
@@ -99,7 +99,7 @@ export class WordsEngine {
   readonly #allPrefixes: AddonsData["prefixes"];
   readonly #tickons: AddonsData["tickons"];
   readonly #suffixes: AddonsData["suffixes"];
-  /** What the replay of Ada's searches needs (lastSearch). */
+  /** What the replay of Ada's searches needs (lastSearchFound). */
   readonly #adaWord: AdaWord;
 
   /**
@@ -150,7 +150,6 @@ export class WordsEngine {
       dictIndex,
       tackons: this.#wordTackons,
       enclitics: this.#enclitics,
-      tickons: this.#tickons,
       readWord: (word) => this.#readWord(word),
     };
   }
@@ -222,7 +221,7 @@ export class WordsEngine {
     const isSum = ({ ir: { qual } }: ParseResult) =>
       qual.pofs === "V" && qual.verb.con.which === 5 && qual.verb.con.var === 1;
     const sumReads = [...reading.results, ...(slur?.results ?? [])].some(isSum);
-    let syncopeResult = sumReads
+    const syncopeResult = sumReads
       ? null
       : trySyncope(lowerWord, this.#inflIndex, this.#dictIndex, sweep);
     // Syncope resets the one explanation (Xp.Yyy_Meaning, tricks.adb:78), and
@@ -246,12 +245,9 @@ export class WordsEngine {
     // reads respicio's imperative, which the sweep drops, so it is not
     // re- + spic, and "sequae"'s trick reads seque, so it isn't Two words.
     const addonResults: AddonResult[] = [...reading.addons];
-    // The readings Ada's fixes pass gives by its last search's entries (6.)
-    let lastSearchReadings: readonly ParseResult[] = [];
     const noResults = (trickRead = trickAnnotations.length > 0) =>
       !trickRead &&
       reading.results.length === 0 &&
-      lastSearchReadings.length === 0 &&
       uniqueResults.length === 0 &&
       addonResults.length === 0 &&
       sluryResult === null &&
@@ -280,32 +276,23 @@ export class WordsEngine {
     // 6. The prefixes and suffixes, as Ada's Prune_Stems tries them, by what
     // Ada's last dictionary search found. That search is the word's own
     // (auria), or a word tried on it since (anores' syncope, anoveres). If it
-    // found nothing, a prefix first. If it found an entry, the word is first
-    // read by that search's entries, which can be another word's: abses is
-    // read by absis, found for its syncope's absises. Those readings count
-    // before the sweep, so conecta, whose readings it drops, is UNKNOWN. Pass
-    // then reads the word's syncope by the same entries (parse.adb:688):
-    // destat's devistat. Only if they read nothing, the suffixes come, and
-    // then the prefixes.
+    // found nothing, a prefix first; if it found an entry, the suffixes, then
+    // the prefixes. Unlike Ada, the word is not first read by that search's
+    // entries, which can be another word's: Ada reads abses by absis, found
+    // for its syncope's absises, and then its syncope by the same entries
+    // (parse.adb:688). The port reads a word only by its own entries.
     if (noResults()) {
-      const last = lastSearch(lowerWord, this.#adaWord);
-      if (last.readings.length > 0) {
-        lastSearchReadings = last.readings;
-        results = listSweep([...last.readings], sweep);
-        syncopeResult = trySyncope(lowerWord, this.#inflIndex, this.#dictIndex, sweep, last.read);
-      } else {
-        addonResults.push(
-          ...tryFixes(
-            lowerWord,
-            this.#allPrefixes,
-            this.#suffixes,
-            this.#inflIndex,
-            this.#dictIndex,
-            last.found,
-            sweep,
-          ),
-        );
-      }
+      addonResults.push(
+        ...tryFixes(
+          lowerWord,
+          this.#allPrefixes,
+          this.#suffixes,
+          this.#inflIndex,
+          this.#dictIndex,
+          lastSearchFound(lowerWord, this.#adaWord),
+          sweep,
+        ),
+      );
     }
 
     // 7. If no results, try tricks (spelling variations). Ada tries them

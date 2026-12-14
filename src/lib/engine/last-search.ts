@@ -1,36 +1,37 @@
 // ---------------------------------------------------------------------------
-// The last dictionary search, which Ada's fixes pass goes by
+// The last dictionary search, which orders Ada's fixes pass
 //
 // Ada's Pass reads a word without fixes, then its slur, syncope and
 // enclitic, and only for a word none of those reads, again with only fixes
 // (parse.adb:650-695). That pass skips the dictionary search (Do_Only_Fixes,
 // word_package.adb:1326), so Prune_Stems goes by what the last search found,
 // in its one global list (Pdl), whichever word that search was for: the
-// word's own, or a word tried on it since (word_package.adb:1332-1374). The
-// port replays those searches.
+// word's own, or a word tried on it since (word_package.adb:1332-1374). If
+// it found an entry, the suffixes come before the prefixes. The port replays
+// those searches.
+//
+// Ada also reads the word by the entries that search found, before any fix
+// (Reduce_Stem_List, 1361), matching the word's stems to them by length
+// alone, so another word's entries can read it: abses by absis, found for its
+// syncope's absises. It then reads the word's syncope by the same entries
+// (parse.adb:688). Unlike Ada, the port reads a word only by its own entries,
+// and those read nothing here: Word read the word by them first.
 //
 // Word's Qu pass (Process_Qu_Pronouns and Process_Packons,
 // word_package.adb:1755-1845) searches too, before Prune_Stems, for a word
 // starting qu- or cu-, after a tickon or not, or aliqu- or alicu-. In the
-// fixes pass, that search is the last, and its entries read nothing there:
-// qu- pronouns and packons, and what Search_Dictionaries takes on any search
-// (518-552), sum's blank stem and the entries of a one-letter stem, C or Q.
-// Whether it found any is left out: found is still the replayed search's.
+// fixes pass that search is the last. Whether it found any is left out: the
+// port goes by the replayed search.
 // ---------------------------------------------------------------------------
 
-import type { PrefixItem, TackonItem } from "../types/addons.js";
+import type { TackonItem } from "../types/addons.js";
 import type { InflectionRecord } from "../types/inflections.js";
-import { isRegular, runsQuSearch, subtractTackon, type WordReading } from "./addons-engine.js";
+import { isRegular, subtractTackon, type WordReading } from "./addons-engine.js";
 import { type DictionaryIndex, type DictionaryStem, lookupStems } from "./dictionary-index.js";
 import type { InflectionIndex } from "./inflection-index.js";
 import { slurForms } from "./slury.js";
 import { syncopeForms } from "./syncope.js";
-import {
-  type ParseResult,
-  reduceStemList,
-  runInflections,
-  type StemEndingPair,
-} from "./word-analysis.js";
+import { runInflections, type StemEndingPair } from "./word-analysis.js";
 
 /** What the replay needs of the engine: its indexes, its tackons, and Word. */
 export interface AdaWord {
@@ -40,64 +41,29 @@ export interface AdaWord {
   readonly tackons: readonly TackonItem[];
   /** -que, -ne, -ve and -est, which Enclitic tries, in ADDONS order. */
   readonly enclitics: readonly TackonItem[];
-  /** The tickons, before which Word's Qu pass reads a qu- pronoun. */
-  readonly tickons: readonly PrefixItem[];
   /** A word as Ada's Word reads it. */
   readWord(word: string): WordReading;
 }
 
-/** What Ada's last dictionary search before its fixes pass leaves them. */
-export interface LastSearch {
-  /**
-   * Pdl_Index /= 0: the search found an entry. anores is last searched as its
-   * syncope's anoveres, which finds nothing, though an is in the dictionary.
-   */
-  readonly found: boolean;
-  /**
-   * The word's readings by the entries the search found, which Prune_Stems
-   * tries before any prefix or suffix when it found one (Reduce_Stem_List,
-   * word_package.adb:1361). It matches the word's stems to them by length
-   * alone, so another word's entries can read it: abses is read by absis,
-   * found for its syncope's absises. A word the Qu pass searches for has
-   * none: quadriiium is not read by quadriui's entries, as its fixes pass
-   * searches last for qu- pronouns.
-   */
-  readonly readings: readonly ParseResult[];
-  /**
-   * A form's readings by the same entries. When they read the word, the fixes
-   * pass searches nothing more, and reads the word's syncope with only fixes
-   * too (parse.adb:688), so by these entries alone: destat's devistat.
-   */
-  readonly read: (form: string) => readonly ParseResult[];
-}
-
 /**
- * Ada's last dictionary search before its fixes pass, for a word nothing
- * reads: no slur, syncope or enclitic of it.
+ * Whether Ada's last dictionary search before its fixes pass found an entry
+ * (Pdl_Index /= 0), for a word nothing reads: no slur, syncope or enclitic of
+ * it. anores is last searched as its syncope's anoveres, which finds nothing,
+ * though an is in the dictionary.
  */
-export function lastSearch(word: string, ada: AdaWord): LastSearch {
+export function lastSearchFound(word: string, ada: AdaWord): boolean {
   const pass = new Pass(ada);
   pass.word(word);
   pass.slury(word);
   pass.syncope(word);
   pass.enclitic(word);
-  // The fixes pass's own Qu search finds qu- pronouns and packons (Load_Pdl,
-  // word_package.adb:372-395), which match no Regular inflection
-  // (Reduce_Stem_List's "<=" on a declension, inflections_package.adb:266-278).
-  // It can also find sum's blank stem, which would need a Regular ending that
-  // is the whole word, and none starts with q, c, a tickon or ali-; and C or
-  // Q, whose N 9 8 takes only a blank ending (INFLECTS.LAT:518), so they
-  // read only a one-letter word
-  const read = (form: string) =>
-    reduceStemList(regularPairs(form, ada.inflIndex), pass.pdl, ada.dictIndex);
-  const readings = runsQuSearch(word, ada.tickons) ? [] : read(word);
-  return { found: pass.pdl.length > 0, readings, read };
+  return pass.found;
 }
 
-/** Ada's searches on a word, in its order, and what the last one found. */
+/** Ada's searches on a word, in its order, and whether the last one found an entry. */
 class Pass {
-  /** Ada's Pdl: the dictionary stems the last search found. */
-  pdl: readonly DictionaryStem[] = [];
+  /** Pdl_Index /= 0 after the last search. */
+  found = false;
   readonly #ada: AdaWord;
   readonly #readings = new Map<string, WordReading>();
 
@@ -168,7 +134,9 @@ class Pass {
   #search(word: string): void {
     const pairs = regularPairs(word, this.#ada.inflIndex);
     if (pairs.length === 0) return;
-    this.pdl = [...new Set(pairs.map(({ stem }) => stem))].flatMap((stem) => this.#find(stem));
+    this.found = [...new Set(pairs.map(({ stem }) => stem))].some(
+      (stem) => this.#find(stem).length > 0,
+    );
   }
 
   /**

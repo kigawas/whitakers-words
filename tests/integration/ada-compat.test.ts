@@ -3272,22 +3272,40 @@ describe("ada-compat: a prefix and a suffix, as Ada's Apply_Suffix reads them", 
     ]);
   });
 
-  it("abses: the last search is its syncope's absises, and absis's stem reads abses by its length, so no fixes (latin-words.com)", () => {
-    // Prune_Stems reads the word by the last search's entries before any
-    // prefix or suffix, and Reduce_Stem_List matches stems by length alone
+  it("abses: unlike Ada, read only by its own entries, so the suffixes read it", () => {
+    // Ada reads abses by absis, the entry its last search found for the
+    // syncope form absises, as Reduce_Stem_List matches stems by length alone
+    // (word_package.adb:867-873): "abses N 3 1 NOM S F", absis, absidis
     expect(outputLines("abses")).toEqual([
+      "es                   SUFFIX",
+      "result of; place of; (abstract noun);",
       "abses                N      3 1 NOM S F",
       "abses                N      3 1 VOC S F",
-      "absis, absidis  N (3rd) F   [XSXCO]",
-      "arc described by a planet; arc, segment of a circle; kind of round vessel/bowl;",
+      "absus, absi  N (2nd) M   [XXXEO]    uncommon",
+      "wad (of wool);",
     ]);
   });
 
-  it("conecta: the last search's entries read it, and the sweep drops those readings, so UNKNOWN (latin-words.com)", () => {
-    expect(outputLines("conecta")).toEqual([]);
+  it("conecta: unlike Ada, read only by its own entries, so the fixes read it", () => {
+    // Ada reads conecta by its last search's entries, and the sweep drops
+    // those readings, so it prints UNKNOWN
+    expect(outputLines("conecta")).toEqual([
+      "co                   PREFIX",
+      "- together; completely, strongly, forcibly, violently;",
+      "t                    SUFFIX",
+      "-ed, having, having a, provided with; -able;",
+      "nect.a               ADJ    1 1 NOM S F POS",
+      "nect.a               ADJ    1 1 VOC S F POS",
+      "nect.a               ADJ    1 1 ABL S F POS",
+      "nect.a               ADJ    1 1 NOM P N POS",
+      "nect.a               ADJ    1 1 VOC P N POS",
+      "nect.a               ADJ    1 1 ACC P N POS",
+      "nex, necis  N (3rd) F   [XXXBX]",
+      "death; murder;",
+    ]);
   });
 
-  it("quadriiium: the last search is the Qu pass's, for qu- pronouns only, so quadriui's entries don't read it (latin-words.com)", () => {
+  it("quadriiium: read only by its own entries, as Ada reads it after its Qu search, not by quadriui's (latin-words.com)", () => {
     expect(outputLines("quadriiium")).toEqual([
       "quadri               PREFIX",
       "four (numerical prefix);",
@@ -3301,43 +3319,58 @@ describe("ada-compat: a prefix and a suffix, as Ada's Apply_Suffix reads them", 
     ]);
   });
 
-  it("curiossimeae: the last search is the Qu pass's, so curiosissimeae's entries don't read it, and it is UNKNOWN (latin-words.com)", () => {
+  it("curiossimeae: read only by its own entries, so not by curiosissimeae's, and UNKNOWN, as in Ada (latin-words.com)", () => {
     expect(outputLines("curiossimeae")).toEqual([]);
   });
 
-  it("desteris: the last search's entries read it, and then its syncope's devisteris, by desist's length (latin-words.com)", () => {
+  it("desteris: unlike Ada, read only by its own entries, so de- + steris", () => {
+    // Ada reads desteris by desist, the entry its last search found for the
+    // syncope form devisteris, and then that syncope by the same entries:
+    // "dester.is V 3 1 PRES ACTIVE IND 2 S", then "Syncope s => vis"
     expect(outputLines("desteris")).toEqual([
-      "dester.is            V      3 1 PRES ACTIVE  IND 2 S",
-      "desisto, desistere, destiti, destitus  V (3rd)   [XXXBO]",
-      "stop/cease/desist (from); give up, leave/stand off; dissociate oneself;",
-      "Syncope   s => vis",
-      "devist.eris          V      3 1 PRES PASSIVE IND 2 S",
-      "devist.eris          V      3 1 FUT  PASSIVE IND 2 S",
-      "desisto, desistere, destiti, destitus  V (3rd)   [XXXBO]",
-      "stop/cease/desist (from); give up, leave/stand off; dissociate oneself;",
+      "de                   PREFIX",
+      "- down, off, away, from; not; removal, reversal; utterly/completely (intensive)",
+      "st.eris              V      1 1 PRES PASSIVE SUB 2 S",
+      "sto, stare, steti, status  V (1st)   [XXXAX]",
+      "stand, stand still, stand firm; remain, rest;",
     ]);
   });
 
-  it("destat: the sweep drops what the last search's entries read, and they read its syncope's devistat (latin-words.com)", () => {
+  it("destat: unlike Ada, read only by its own entries, so de- + stat", () => {
+    // Ada's last search's entries read destat, the sweep drops those
+    // readings, and the entries read its syncope devistat by desist's length
     expect(outputLines("destat")).toEqual([
-      "Syncope   s => vis",
-      "devist.at            V      3 1 PRES ACTIVE  SUB 3 S",
-      "desisto, desistere, destiti, destitus  V (3rd)   [XXXBO]",
-      "stop/cease/desist (from); give up, leave/stand off; dissociate oneself;",
+      "de                   PREFIX",
+      "- down, off, away, from; not; removal, reversal; utterly/completely (intensive)",
+      "st.at                V      1 1 PRES ACTIVE  IND 3 S",
+      "sto, stare, steti, status  V (1st)   [XXXAX]",
+      "stand, stand still, stand firm; remain, rest;",
     ]);
   });
 
-  it("restam: likewise its syncope's revistam, by resist's length (latin-words.com)", () => {
+  it("restam: unlike Ada, read only by its own entries, which read nothing, so Two words", () => {
+    // Ada reads its syncope revistam by resist's length, by the entries its
+    // last search found: "Syncope s => vis", "revist.am V 3 1 PRES ACTIVE SUB 1 S"
     expect(outputLines("restam")).toEqual([
-      "Syncope   s => vis",
-      "revist.am            V      3 1 PRES ACTIVE  SUB 1 S",
-      "revist.am            V      3 1 FUT  ACTIVE  IND 1 S",
-      "resisto, resistere, restiti, -  V (3rd)   [XXXBX]",
-      "pause; continue; resist, oppose; reply; withstand, stand (DAT); make a stand;",
+      "Two words",
+      "May be 2 words combined (res+tam) If not obvious, probably incorrect",
+      "r.es                 N      5 1 NOM S F",
+      "r.es                 N      5 1 VOC S F",
+      "r.es                 N      5 1 NOM P F",
+      "r.es                 N      5 1 VOC P F",
+      "r.es                 N      5 1 ACC P F",
+      "res, rei  N (5th) F   [XXXAX]",
+      "thing; event/affair/business; fact; cause; property; [~ familiaris => property]",
+      "res                  N      9 9 X   X N",
+      "res, undeclined  N N   [DEQEW]    Late  uncommon",
+      "res; (20th letter of Hebrew alphabet); (transliterate as R);",
+      "tam                  ADV    POS",
+      "tam  ADV   [XXXAX]",
+      "so, so much (as); to such an extent/degree; nevertheless, all the same;",
     ]);
   });
 
-  it("destatur: the last search's entries don't read it, so the fixes do, and its syncope's devistatur is not read by those entries (latin-words.com)", () => {
+  it("destatur: its own entries don't read it, so the fixes do, and no syncope follows them (latin-words.com)", () => {
     expect(outputLines("destatur")).toEqual([
       "de                   PREFIX",
       "- down, off, away, from; not; removal, reversal; utterly/completely (intensive)",
@@ -3347,7 +3380,7 @@ describe("ada-compat: a prefix and a suffix, as Ada's Apply_Suffix reads them", 
     ]);
   });
 
-  it("hasum: nor havisum when nothing reads it, so the trick h/ (latin-words.com)", () => {
+  it("hasum: nothing reads it or its syncope havisum, so the trick h/ (latin-words.com)", () => {
     expect(outputLines("hasum")).toEqual([
       "Word mod h/",
       "An internal 'h' might be rendered by ''",
